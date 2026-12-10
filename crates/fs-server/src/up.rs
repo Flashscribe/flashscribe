@@ -13,7 +13,7 @@
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use fs_core_io::real::OsEntropy;
 use fs_core_io::{Entropy, EntropyExt};
@@ -182,6 +182,40 @@ fn has(cmd: &str) -> bool {
 }
 
 /// Installs and starts the service; `Ok(false)` if there is no service manager.
+/// Stops a service an earlier `flashscribe up` installed, so a re-run does
+/// not find its own server on the port. Quiet when there is none.
+fn stop_own_service(p: &Paths) {
+    let quiet = |c: &mut Command| {
+        let _ = c.stdout(Stdio::null()).stderr(Stdio::null()).status();
+    };
+    if cfg!(target_os = "macos") {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        let plist = home.join("Library/LaunchAgents/dev.flashscribe.server.plist");
+        if plist.exists() {
+            quiet(Command::new("launchctl").arg("unload").arg(&plist));
+        }
+    } else if has("systemctl") {
+        let mut c = Command::new("systemctl");
+        if !p.root {
+            c.arg("--user");
+        }
+        quiet(c.args(["stop", "flashscribe"]));
+    }
+}
+
+/// Whether something already accepts connections on `port` locally. On
+/// macOS a server bound to 127.0.0.1 wins over one bound to all addresses,
+/// so a second server would start but never be reached.
+fn port_in_use(port: u16) -> bool {
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+    ["127.0.0.1", "[::1]"].iter().any(|h| {
+        format!("{h}:{port}")
+            .parse::<SocketAddr>()
+            .is_ok_and(|a| TcpStream::connect_timeout(&a, Duration::from_millis(300)).is_ok())
+    })
+}
+
 fn install_service(p: &Paths, env_file: &Path) -> Result<bool, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     if cfg!(target_os = "macos") {
@@ -198,7 +232,6 @@ fn install_service(p: &Paths, env_file: &Path) -> Result<bool, String> {
             log.display()
         );
         write_private(&plist, &body)?;
-        let _ = Command::new("launchctl").arg("unload").arg(&plist).status();
         let ok = Command::new("launchctl")
             .args(["load", "-w"])
             .arg(&plist)
@@ -369,6 +402,18 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
     // 5. Service, or the foreground.
     let port = address.rsplit(':').next().unwrap_or("9000");
+    if !no_service && !foreground {
+        stop_own_service(&p);
+    }
+    if let Ok(n) = port.parse::<u16>()
+        && port_in_use(n)
+    {
+        return Err(format!(
+            "port {n} is already in use on this machine (another Flashscribe, MinIO or other server). \
+             Stop it, or choose another port: flashscribe up --address :{}",
+            n.saturating_add(100)
+        ));
+    }
     let host = domain.clone().unwrap_or_else(|| "localhost".into());
     let scheme = if no_tls { "http" } else { "https" };
     let url = format!("{scheme}://{host}:{port}");
