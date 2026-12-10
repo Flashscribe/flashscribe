@@ -38,7 +38,9 @@ jobs:
           - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04 }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
           - { target: x86_64-apple-darwin, os: macos-15-intel }
-          - { target: aarch64-apple-darwin, os: macos-15 }
+          # Cross-compiled on the Intel runner: hosted macOS arm64 runners are
+          # often unavailable. Not smoke-tested (it cannot run there).
+          - { target: aarch64-apple-darwin, os: macos-15-intel, cross: true }
     steps:
       - uses: actions/checkout@v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -52,6 +54,7 @@ jobs:
           if [[ $t == *musl ]]; then export "CC_${t//-/_}=musl-gcc"; fi
           cargo build --release --locked --target "$t" -p fs-server -p fs-cli -p fs-operator
       - name: smoke test
+        if: ${{ !matrix.cross }}
         shell: bash
         run: |
           d=target/${{ matrix.target }}/release
