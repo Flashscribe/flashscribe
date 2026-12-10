@@ -225,4 +225,4 @@ jobs:
           cosign sign --yes "ghcr.io/$owner/charts/flashscribe@$digest"
           # Install it back the way users will (template only: no cluster here).
           helm template store "oci://ghcr.io/$owner/charts/flashscribe" --version "$v" \
-            | grep -q "image: \"ghcr.io/flashscribe/flashscribe:$v\
+            | grep -q "image: \"ghcr.io/$owner/flashscribe:$v\""
