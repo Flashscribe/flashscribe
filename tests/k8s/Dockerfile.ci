@@ -1,0 +1,11 @@
+# The CI image: binaries built on the runner (tests/k8s/run.sh).
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /data && chown 1000 /data
+COPY flashscribe fsc flashscribe-operator /usr/local/bin/
+USER 1000
+ENV FLASHSCRIBE_ADDRESS=:9000 FLASHSCRIBE_VOLUMES=/data
+EXPOSE 9000
+ENTRYPOINT ["flashscribe"]
+CMD ["server"]

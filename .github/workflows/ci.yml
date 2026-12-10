@@ -1,0 +1,891 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: fmt / clippy / test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: scripts/check-io-seams.sh
+
+  sim:
+    name: deterministic simulation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p fs-sim
+      # A new window of seeds on every run, so CI keeps exploring new
+      # histories; failures print an exact `--seed N` repro command.
+      - name: kv workload (crash + fsync faults)
+        run: ./target/release/fs-sim kv --seeds 20000 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: kv workload (bit rot)
+        run: ./target/release/fs-sim kv --seeds 5000 --bitrot --start $(( ${{ github.run_number }} * 1000000 ))
+      # Machine power loss (also during recovery), fsync EIO, torn writes,
+      # racing clients, drive deaths and replacements, healing.
+      - name: object store, 4-drive set (2+2)
+        run: ./target/release/fs-sim store --seeds 10000 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: object store, 6-drive set (3+3)
+        run: ./target/release/fs-sim store --seeds 3000 --drives 6 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: object store, single drive
+        run: ./target/release/fs-sim store --seeds 2000 --drives 1 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: object store (bit rot)
+        run: ./target/release/fs-sim store --seeds 3000 --bitrot --start $(( ${{ github.run_number }} * 1000000 ))
+      # Raft: partitions (incl. one-way and bridge), message loss,
+      # duplication and reordering, clock drift and pauses, crashes,
+      # membership changes and snapshots; checks election safety,
+      # state-machine safety, linearizability and liveness after healing.
+      - name: raft, 5 voters
+        run: ./target/release/fs-sim raft --seeds 5000 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: raft, 3 voters
+        run: ./target/release/fs-sim raft --seeds 5000 --nodes 3 --start $(( ${{ github.run_number }} * 1000000 ))
+      # Raft storage in redb on a faulty disk per node: power loss, torn
+      # writes, fsync EIO; storage errors make a node fail-stop.
+      - name: raft on simulated disks
+        run: ./target/release/fs-sim raft --disk --seeds 1000 --start $(( ${{ github.run_number }} * 1000000 ))
+      # Distributed metadata: ranges, splits, the directory, rack-aware
+      # placement, joint-consensus moves, joins, locks; transient faults
+      # plus the permanent loss of a node or a whole rack. Checks safety per
+      # range, linearizability (LIST included), lock exclusivity, and that
+      # every range ends fully replicated across racks.
+      - name: cluster, random loss
+        run: ./target/release/fs-sim cluster --seeds 200 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: cluster, one node lost
+        run: ./target/release/fs-sim cluster --seeds 100 --loss node --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: cluster, one rack lost
+        run: ./target/release/fs-sim cluster --seeds 100 --loss rack --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: cluster, a quiet range's leader lost for good
+        run: ./target/release/fs-sim cluster --seeds 100 --loss late --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: cluster in one rack (dead voters replaced in their rack)
+        run: ./target/release/fs-sim cluster --racks 1 --per-rack 6 --seeds 100 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: cluster on simulated disks (redb engine, fsync EIO, power loss)
+        run: ./target/release/fs-sim cluster --disk --seeds 100 --start $(( ${{ github.run_number }} * 1000000 ))
+      # M7: two sites replicating to each other converge (active-active,
+      # lossy at-least-once delivery, skewed clocks).
+      - name: replication convergence
+        run: ./target/release/fs-sim repl --seeds 4000 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: replication bug canary
+        run: ./target/release/fs-sim repl --seeds 100 --bug same-salt --expect-failures | tail -1
+      # I2: search never returns a deleted, overwritten or unauthorised
+      # object, however far the index lags.
+      - name: search permission and freshness
+        run: ./target/release/fs-sim search --seeds 2000 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: search recheck canary
+        run: ./target/release/fs-sim search --seeds 50 --bug skip-recheck --expect-failures | tail -1
+      # I2: S3 Vectors queries on any node see every acknowledged write
+      # (two nodes, skewed clocks, exact top-k against brute force).
+      - name: vector query freshness
+        run: ./target/release/fs-sim vectors --seeds 4000 --start $(( ${{ github.run_number }} * 1000000 ))
+      - name: vector cache canary
+        run: ./target/release/fs-sim vectors --seeds 50 --bug frozen-cache --expect-failures | tail -1
+      - name: regression seeds (found by earlier runs, fixed)
+        run: |
+          ./target/release/fs-sim store --seed 121007935
+          ./target/release/fs-sim cluster --seed 119000084 --loss rack
+      - name: cluster bug canaries
+        run: |
+          ./target/release/fs-sim cluster --seeds 20 --bug follower-reads --expect-failures | tail -1
+          ./target/release/fs-sim cluster --seeds 10 --bug reuse-replica-ids --expect-failures | tail -1
+          ./target/release/fs-sim cluster --seeds 60 --bug merge-skip-freeze --expect-failures | tail -1
+          ./target/release/fs-sim cluster --seeds 6 --bug evict-stale --expect-failures | tail -1
+          ./target/release/fs-sim cluster --seeds 20 --loss late --bug quiet-deaf --expect-failures | tail -1
+      - name: raft bug canaries
+        run: |
+          ./target/release/fs-sim raft --seeds 40 --bug stale-read --expect-failures | tail -1
+          ./target/release/fs-sim raft --seeds 40 --bug early-ack --expect-failures | tail -1
+          ./target/release/fs-sim raft --seeds 300 --nodes 3 --bug forget-vote --expect-failures | tail -1
+          ./target/release/fs-sim raft --seed 2685 --nodes 3 --bug commit-old-terms --expect-failures | tail -1
+      # The checker must catch every known durability bug (fixed seeds).
+      - name: bug canaries
+        run: |
+          for bug in skip-fsync skip-dir-sync no-checksum ignore-fsync-error; do
+            ./target/release/fs-sim kv --seeds 1000 --bug "$bug" --expect-failures | tail -1
+          done
+          ./target/release/fs-sim kv --seeds 1000 --bug no-checksum --bitrot --expect-failures | tail -1
+
+  s3-compat:
+    name: s3-tests (gate 95%)
+    runs-on: ubuntu-24.04
+    needs: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Regression floor: M2 measured 37.6%; raised per milestone (M3 70, R1 95).
+      - run: tests/s3-compat/run.sh
+        env:
+          S3TESTS_GATE: "95"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s3-compat-results
+          path: tests/s3-compat/results/
+
+  cluster:
+    name: five-node cluster (processes)
+    runs-on: ubuntu-24.04
+    needs: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: tests/cluster/run.sh
+      - run: tests/cluster/second-failure.sh
+
+  distributed:
+    name: distributed (4 nodes, one erasure set, node loss under load)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: tests/distributed/run.sh
+      - run: tests/distributed/pools.sh
+      - run: tests/distributed/load.sh
+      - run: tests/distributed/two-down.sh
+      - run: tests/pools/run.sh
+      - run: tests/pools/rebalance.sh
+      - run: tests/replication/run.sh
+      - run: tests/replication/site.sh
+
+  warp:
+    name: warp mixed load, two of six nodes killed (M6 exit criterion)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # The latest warp release, checked against the release's own
+      # checksums file before it runs; the version is printed.
+      - name: install warp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/install-warp.sh
+      - run: tests/distributed/warp.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: warp-output
+          path: target/warp.out
+          if-no-files-found: ignore
+
+  s3-compat-cluster-metadata:
+    name: s3-tests on cluster metadata (Raft ranges)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: tests/s3-compat/run.sh
+        env:
+          S3TESTS_GATE: "95"
+          FLASHSCRIBE_CLUSTER_METADATA: "on"
+          FS_SERVER_ARGS: "--cluster-init"
+
+  notify:
+    name: event targets against real brokers (plain and TLS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: brokers (apt)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q redis-server mosquitto mosquitto-clients postgresql mariadb-server rabbitmq-server python3-pika
+          # The script runs its own instances on other ports.
+          sudo systemctl stop redis-server mosquitto postgresql mariadb rabbitmq-server || true
+      - name: brokers (pinned release archives)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/brokers" && cd "$RUNNER_TEMP/brokers"
+          fetch() { curl -fsSL --retry 3 -o "$2" "$1"; echo "$3  $2" | sha256sum -c -; tar xzf "$2"; }
+          fetch https://archive.apache.org/dist/kafka/4.0.0/kafka_2.13-4.0.0.tgz kafka.tgz 7b852e938bc09de10cd96eca3755258c7d25fb89dbdd76305717607e1835e2aa
+          fetch https://github.com/nats-io/nats-server/releases/download/v2.10.24/nats-server-v2.10.24-linux-amd64.tar.gz nats.tgz ee6500f364e3a741b496ae0296c04f2a9d53bbaabac457104ac74596b4a59d85
+          fetch https://github.com/nsqio/nsq/releases/download/v1.3.0/nsq-1.3.0.linux-amd64.go1.21.5.tar.gz nsq.tgz eeeb62e003ca7c514b6cb6ef1bbe9d3754f14657ef276e3ebb54b5d57bd7988a
+      - run: cargo build -q --release -p fs-server -p fs-cli
+      - name: plain
+        run: sudo -E env "PATH=$PATH" KAFKA_HOME="$RUNNER_TEMP/brokers/kafka_2.13-4.0.0" NOTIFY_BIN_DIR="$RUNNER_TEMP/brokers" tests/notify/run.sh
+      - name: TLS
+        run: sudo -E env "PATH=$PATH" NOTIFY_TLS=1 KAFKA_HOME="$RUNNER_TEMP/brokers/kafka_2.13-4.0.0" NOTIFY_BIN_DIR="$RUNNER_TEMP/brokers" tests/notify/run.sh
+
+  tiers:
+    name: lifecycle transition to S3, Azure (Azurite) and GCS (fake-gcs-server) tiers
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: emulators
+        run: |
+          docker run -d --name azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:3.33.0 \
+            azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+          docker run -d --name gcs -p 4443:4443 fsouza/fake-gcs-server:1.50.2 \
+            -scheme http -port 4443 -public-host 127.0.0.1:4443
+          for _ in $(seq 1 60); do
+            curl -s -o /dev/null http://127.0.0.1:10000/ && curl -fs -o /dev/null http://127.0.0.1:4443/storage/v1/b && break
+            sleep 1
+          done
+      - run: AZURITE=http://127.0.0.1:10000/devstoreaccount1 FAKE_GCS=http://127.0.0.1:4443 tests/tier/run.sh
+      - if: failure()
+        run: docker logs azurite | tail -50; docker logs gcs | tail -50
+
+  batch:
+    name: batch jobs (replicate push and pull, expire)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: tests/batch/run.sh
+
+  ops:
+    name: ops tooling (trace, speedtest, profile, OpenTelemetry, opt-in telemetry)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: pip install opentelemetry-proto==1.27.0
+      - name: against the stand-in collector (OTLP schema checked)
+        run: tests/ops/run.sh
+      - name: opt-in usage telemetry (off by default, exact payload, no names)
+        run: tests/telemetry/run.sh
+      - name: OpenTelemetry Collector
+        run: |
+          cat > /tmp/otelcol.yaml <<'EOF'
+          extensions:
+            health_check:
+              endpoint: 0.0.0.0:13133
+          receivers:
+            otlp:
+              protocols:
+                http:
+                  endpoint: 0.0.0.0:4318
+          exporters:
+            debug:
+              verbosity: detailed
+          service:
+            extensions: [health_check]
+            pipelines:
+              traces:
+                receivers: [otlp]
+                exporters: [debug]
+          EOF
+          docker run -d --name otelcol -p 4318:4318 -p 13133:13133 \
+            -v /tmp/otelcol.yaml:/etc/otelcol/config.yaml:ro otel/opentelemetry-collector:0.115.0
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:13133/ && exit 0; sleep 1; done
+          docker logs otelcol; exit 1
+      - name: against the OpenTelemetry Collector
+        run: |
+          OTEL_COLLECTOR_URL=http://127.0.0.1:4318 tests/ops/run.sh
+          sleep 2
+          docker logs otelcol > /tmp/otelcol.log 2>&1
+          grep -q "0af7651916cd43dd8448eb211c80319c" /tmp/otelcol.log || { tail -50 /tmp/otelcol.log; exit 1; }
+          grep -q "b7ad6b7169203331" /tmp/otelcol.log
+          grep -q "s3.getobject" /tmp/otelcol.log
+          grep -q "Str(ops-test)" /tmp/otelcol.log
+          echo "the collector received the span"
+
+  setup-action:
+    name: setup-flashscribe GitHub Action (actions/setup)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p fs-server -p fs-cli
+      # As a user's workflow would use it, with this build instead of a release.
+      - id: fs
+        uses: ./actions/setup
+        with:
+          binary-dir: target/release
+          drives: "4"
+          buckets: "uploads, logs"
+          versioned-buckets: history
+          export-aws-env: "true"
+      - name: the AWS CLI reaches it through the exported environment
+        run: |
+          set -euo pipefail
+          echo hello > hello.txt
+          aws s3 cp hello.txt s3://uploads/hello.txt
+          aws s3 cp s3://uploads/hello.txt - | grep -qx hello
+          aws s3 ls | grep -q logs
+          test "$(aws s3api get-bucket-versioning --bucket history --query Status --output text)" = Enabled
+      - name: outputs and fsc on PATH
+        env:
+          EP: ${{ steps.fs.outputs.endpoint }}
+          ALIAS: ${{ steps.fs.outputs.alias }}
+        run: |
+          set -euo pipefail
+          test "$EP" = http://127.0.0.1:9000
+          fsc ls "$ALIAS/uploads" | grep -q hello.txt
+          test -s "${{ steps.fs.outputs.log }}"
+      # A second server, single drive, other port and keys: inputs are honoured.
+      - uses: ./actions/setup
+        with:
+          binary-dir: target/release
+          port: "9100"
+          access-key: second
+          secret-key: second-secret-key
+          buckets: other
+      - run: |
+          AWS_ACCESS_KEY_ID=second AWS_SECRET_ACCESS_KEY=second-secret-key \
+            aws --endpoint-url http://127.0.0.1:9100 s3 ls | grep -q other
+
+  index:
+    name: metadata tables (Iceberg REST catalog; PyIceberg, DuckDB)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install boto3 pyiceberg==0.12.0 pyarrow duckdb==1.5.6
+      - run: tests/index/run.sh
+        env:
+          INDEX_DUCKDB: "1"
+
+  search:
+    name: search, S3 Vectors and MCP (extraction, hybrid ranking, permission recheck, minSeq, audit, s3vectors, MCP tools)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: pip install 'boto3>=1.39.9'
+      - run: tests/search/run.sh
+      - name: S3 Vectors API with boto3's s3vectors client
+        run: tests/vectors/run.sh
+      - name: MCP server through fsc mcp (stdio), bearer auth, writes switch
+        run: tests/mcp/run.sh
+      - name: AI (promptObject, agent memory, budgets) against a fake model
+        run: tests/ai/run.sh
+      - name: recall@10 at 1M vectors
+        run: cargo test --release -p fs-search -- --ignored recall_at_1m --nocapture
+
+  kms:
+    name: SSE-KMS with the built-in KMS, KES, Vault transit and AWS KMS (moto)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: KES (built from its release tag)
+        run: |
+          git clone -q --depth 1 --branch 2025-03-12T09-35-18Z https://github.com/minio/kes /tmp/kes-src
+          (cd /tmp/kes-src && go build -o /tmp/kes ./cmd/kes)
+          c=/tmp/kes-certs
+          id=$(tests/kms/certs.sh "$c")
+          cat > "$c/config.yml" <<EOF
+          address: 127.0.0.1:7373
+          admin:
+            identity: disabled
+          tls:
+            key: $c/server.key
+            cert: $c/server.crt
+          policy:
+            flashscribe:
+              allow:
+              - /v1/key/create/*
+              - /v1/key/generate/*
+              - /v1/key/encrypt/*
+              - /v1/key/decrypt/*
+              - /v1/key/list/*
+              - /v1/status
+              identities:
+              - $id
+          keystore:
+            fs:
+              path: /tmp/kes-keys
+          EOF
+          /tmp/kes server --config "$c/config.yml" > /tmp/kes.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -s -o /dev/null --cacert "$c/ca.crt" --cert "$c/client.crt" --key "$c/client.key" https://127.0.0.1:7373/v1/status && break
+            sleep 1
+          done
+      - name: Vault (dev server, transit engine)
+        run: |
+          docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 -e VAULT_DEV_ROOT_TOKEN_ID=ci-token \
+            -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 hashicorp/vault:1.21.4
+          for _ in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8200/v1/sys/health && break; sleep 1; done
+          curl -fsS -H 'x-vault-token: ci-token' -X POST -d '{"type":"transit"}' http://127.0.0.1:8200/v1/sys/mounts/transit
+      - name: AWS KMS API (moto)
+        run: |
+          docker run -d --name moto -p 5000:5000 motoserver/moto:5.2.5
+          for _ in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5000/ && break; sleep 1; done
+      - run: tests/kms/run.sh
+      - run: KMS=aws AWS_KMS_ENDPOINT=http://127.0.0.1:5000 tests/kms/run.sh
+      - run: KMS=kes KES_ENDPOINT=https://127.0.0.1:7373 KES_CLIENT_CERT=/tmp/kes-certs/client.crt KES_CLIENT_KEY=/tmp/kes-certs/client.key KES_CA=/tmp/kes-certs/ca.crt tests/kms/run.sh
+      - run: KMS=vault VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=ci-token tests/kms/run.sh
+      - if: failure()
+        run: tail -50 /tmp/kes.log; docker logs vault | tail -30; docker logs moto | tail -30
+
+  sts:
+    name: STS (AssumeRole, OpenID Connect, client certificates, LDAP), OPA, SFTP and FTP, Object Lambda
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: python3 -c 'import cryptography' || pip install cryptography
+      - name: OpenLDAP (users dillon and eve, group writers)
+        run: |
+          docker run -d --name ldap -p 389:389 -e LDAP_ORGANISATION=Example -e LDAP_DOMAIN=example.org \
+            -e LDAP_ADMIN_PASSWORD=adminpassword osixia/openldap:1.5.0
+          # The image starts slapd once to bootstrap, then restarts it: wait
+          # for five answers in a row, not the first.
+          ok=0
+          for _ in $(seq 1 120); do
+            if docker exec ldap ldapsearch -x -H ldap://localhost -b dc=example,dc=org -D cn=admin,dc=example,dc=org -w adminpassword >/dev/null 2>&1; then
+              ok=$((ok + 1)); [ "$ok" -ge 5 ] && break
+            else
+              ok=0
+            fi
+            sleep 1
+          done
+          docker exec -i ldap ldapadd -x -H ldap://localhost -D cn=admin,dc=example,dc=org -w adminpassword <<'EOF'
+          dn: ou=people,dc=example,dc=org
+          objectClass: organizationalUnit
+          ou: people
+
+          dn: ou=groups,dc=example,dc=org
+          objectClass: organizationalUnit
+          ou: groups
+
+          dn: uid=dillon,ou=people,dc=example,dc=org
+          objectClass: inetOrgPerson
+          uid: dillon
+          cn: Dillon
+          sn: Dillon
+          userPassword: dillonpass1
+
+          dn: uid=eve,ou=people,dc=example,dc=org
+          objectClass: inetOrgPerson
+          uid: eve
+          cn: Eve
+          sn: Eve
+          userPassword: evepass1
+
+          dn: cn=writers,ou=groups,dc=example,dc=org
+          objectClass: groupOfNames
+          cn: writers
+          member: uid=dillon,ou=people,dc=example,dc=org
+          EOF
+      - run: LDAP_ADDR=127.0.0.1:389 tests/sts/run.sh
+      - name: SFTP and FTP (with OpenSSH's sftp and LDAP logins)
+        run: |
+          sudo apt-get install -y sshpass >/dev/null
+          LDAP_ADDR=127.0.0.1:389 tests/files/run.sh
+      - run: tests/lambda/run.sh
+      - if: failure()
+        run: docker logs ldap | tail -30
+
+  k8s:
+    name: Kubernetes (Helm chart standalone and distributed, operator) on kind
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: kind, kubectl, helm
+        run: |
+          if ! command -v kind; then
+            curl -fsSLo /tmp/kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+            chmod +x /tmp/kind && sudo mv /tmp/kind /usr/local/bin/kind
+          fi
+          command -v helm || curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+          kind version; kubectl version --client; helm version
+      - run: tests/k8s/run.sh
+
+  workloads:
+    name: rclone and restic workloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -q && sudo apt-get install -y -q rclone restic
+      - run: tests/workloads/run.sh
+
+  perf:
+    name: Performance against MinIO (report)
+    runs-on: ubuntu-24.04
+    needs: rust
+    # Report-only: shared runners are too noisy for a hard gate.
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: install warp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/install-warp.sh
+      # The parity job's MinIO, from the same cache (built from its release
+      # tag when the cache is cold).
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/parity-ref
+          key: parity-minio-RELEASE.2025-04-22T22-12-26Z
+      - run: mkdir -p ~/parity-ref && tests/perf/compare.sh
+        env:
+          PERF_REF_BINARY: /home/runner/parity-ref/minio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-results
+          path: tests/perf/results/
+
+  # §10.3 exit test: compose files written for MinIO run on the image with
+  # only the swap of scripts/minio-compose-swap.py (docs/minio-compose.md).
+  compose:
+    name: MinIO compose files, swapped
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: flashscribe:compose-test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: tests/compose/run.sh
+        env:
+          FLASHSCRIBE_IMAGE: flashscribe:compose-test
+      - name: deploy/compose (single server, four-node cluster)
+        run: tests/compose/deploy.sh
+        env:
+          FLASHSCRIBE_IMAGE: flashscribe:compose-test
+
+  # The Testcontainers modules (testcontainers/), each language's suite
+  # against the image built from this commit.
+  testcontainers:
+    name: Testcontainers modules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      FLASHSCRIBE_IMAGE: flashscribe:tc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: flashscribe:tc
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: python
+        working-directory: testcontainers/python
+        run: pip install -e ".[test]" && pytest -q tests
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: testcontainers/go/go.mod
+          cache-dependency-path: testcontainers/go/go.sum
+      - name: go
+        working-directory: testcontainers/go
+        run: test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./...
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: testcontainers/java/pom.xml
+      - name: java
+        working-directory: testcontainers/java
+        run: mvn -B test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: testcontainers/node/package-lock.json
+      - name: node
+        working-directory: testcontainers/node
+        run: npm ci && npm test
+
+  parity:
+    name: MinIO parity (report)
+    runs-on: ubuntu-24.04
+    needs: rust
+    # Report-only; also tolerates the reference becoming unavailable.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The reference and mc are built from their release tags (MinIO no
+      # longer publishes the images or binaries), once: the binaries are cached.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/parity-ref
+          key: parity-minio-RELEASE.2025-04-22T22-12-26Z-mc-RELEASE.2025-04-16T18-13-26Z
+      - run: mkdir -p ~/parity-ref && tests/parity/run.sh
+        env:
+          PARITY_REF_BINARY: /home/runner/parity-ref/minio
+          PARITY_REF_CLI: /home/runner/parity-ref/mc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity-results
+          path: tests/parity/results/
+
+  # M4 exit criterion 1 on a real cloud VM (a fresh GitHub-hosted runner):
+  # the static release archive, built as the release workflow does, is
+  # served as a local mirror; install.sh and `flashscribe up` (TLS, systemd
+  # unit) run as root and are timed until the console answers.
+  release-archive:
+    name: release archive (x86_64 musl)
+    runs-on: ubuntu-24.04
+    needs: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add x86_64-unknown-linux-musl && sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: musl
+      - run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl -p fs-server -p fs-cli
+          mkdir -p stage dist
+          cp target/x86_64-unknown-linux-musl/release/flashscribe target/x86_64-unknown-linux-musl/release/fsc stage/
+          tar -czf dist/flashscribe-x86_64-unknown-linux-musl.tar.gz -C stage .
+          (cd dist && sha256sum flashscribe-x86_64-unknown-linux-musl.tar.gz > flashscribe-x86_64-unknown-linux-musl.tar.gz.sha256)
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-x86_64-musl
+          path: dist/
+
+  fresh-vm:
+    name: fresh VM to console (M4 exit criterion)
+    runs-on: ubuntu-24.04
+    needs: release-archive
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-musl
+          path: dist
+      - run: sudo RELEASE_DIR=dist tests/install/fresh-vm.sh
+
+  # The .deb and .rpm packages, built from the same static archive as a
+  # release: installed in Debian, Ubuntu, Fedora and Rocky Linux images, and
+  # on the runner itself, where systemd runs the unit through an upgrade and
+  # a removal.
+  packages:
+    name: deb and rpm packages
+    runs-on: ubuntu-24.04
+    needs: release-archive
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-musl
+          path: dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - name: build
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
+          mkdir -p build/package pkg
+          tar -xzf dist/flashscribe-x86_64-unknown-linux-musl.tar.gz -C build/package ./flashscribe ./fsc
+          VERSION=0.0.0-ci ARCH=amd64 "$(go env GOPATH)/bin/nfpm" package -f packaging/linux/nfpm.yaml -p deb -t pkg/flashscribe-linux-amd64.deb
+          VERSION=0.0.0-ci ARCH=amd64 "$(go env GOPATH)/bin/nfpm" package -f packaging/linux/nfpm.yaml -p rpm -t pkg/flashscribe-linux-x86_64.rpm
+          ls -l pkg
+      - run: tests/packages/run.sh containers pkg
+      - run: sudo env "PATH=$PATH" tests/packages/run.sh systemd pkg
+
+  migrate-minio:
+    name: migrate from MinIO, IAM from mc, replicate to MinIO
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # MinIO no longer publishes binaries: the parity reference's release,
+      # and the newest mc release up to it, compiled from their tags (never
+      # read) and cached.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/minio-ref
+          key: minio-ref-RELEASE.2025-04-22T22-12-26Z-mc-1
+      - name: build MinIO and mc
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOTOOLCHAIN: auto
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p ~/minio-ref && cd ~/minio-ref
+          if [ ! -x minio ]; then
+            git clone -q --depth 1 --branch RELEASE.2025-04-22T22-12-26Z https://github.com/minio/minio src-minio
+            (cd src-minio && go build -trimpath -o ../minio .) && rm -rf src-minio
+          fi
+          if [ ! -x mc ]; then
+            tag=$(gh api --paginate 'repos/minio/mc/tags?per_page=100' --jq '.[].name' \
+              | grep -E '^RELEASE\.20[0-9]{2}-' | awk '$0 <= "RELEASE.2025-04-22T99"' | sort | tail -1)
+            echo "mc $tag"
+            git clone -q --depth 1 --branch "$tag" https://github.com/minio/mc src-mc
+            (cd src-mc && go build -trimpath -o ../mc .) && rm -rf src-mc
+          fi
+          ./minio --version | head -1; ./mc --version | head -1
+      - run: tests/migrate/minio.sh
+        env:
+          MINIO: /home/runner/minio-ref/minio
+          MC: /home/runner/minio-ref/mc
+      # M7: a MinIO bucket as a replication target.
+      - run: tests/replication/minio.sh
+        env:
+          MINIO: /home/runner/minio-ref/minio
+
+  supply-chain:
+    name: supply chain (licenses, RustSec advisories, sources)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install cargo-deny --locked
+      - run: cargo deny check advisories licenses sources bans
+
+  jepsen:
+    name: Jepsen-style (kills and pauses, linearizable conditional writes)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # Three runs with new seeds each build; a failure prints the seed and
+      # the key's history.
+      - run: |
+          for i in 1 2 3; do
+            SEED=$(( GITHUB_RUN_ID * 10 + i )) DURATION=150 tests/jepsen/run.sh
+          done
+
+  fuzz:
+    name: fuzzing (libFuzzer, requests, parsers, decoders)
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - run: cargo install cargo-fuzz --locked
+      # Seeds from the runner, then five minutes of coverage-guided fuzzing
+      # per target; a failing input is uploaded as an artifact.
+      - run: cd fuzz && cargo +nightly run --release --bin run -- seeds corpus
+      - run: |
+          cd fuzz
+          for t in parsers decode request; do
+            cargo +nightly fuzz run "$t" --features libfuzzer "corpus/$t" -- \
+              -max_total_time=300 -max_len=65536 -timeout=20 -rss_limit_mb=4096 -print_final_stats=1
+          done
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/check-dco.sh ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}

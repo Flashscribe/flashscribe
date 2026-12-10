@@ -1,0 +1,65 @@
+[package]
+name = "fs-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "Fuzz targets: whole S3 requests, text parsers and binary decoders"
+
+[package.metadata]
+cargo-fuzz = true
+
+# A workspace of its own: libFuzzer's entry points need `unsafe`, which the
+# main workspace forbids, and cargo-fuzz builds with nightly flags.
+[workspace]
+
+[features]
+# libFuzzer entry points (`cargo +nightly fuzz run TARGET`). Without it only
+# the stable runner (`cargo run --release --bin run`) builds.
+libfuzzer = ["dep:libfuzzer-sys"]
+
+[dependencies]
+fs-s3 = { path = "../crates/fs-s3" }
+fs-sim = { path = "../crates/fs-sim" }
+fs-store = { path = "../crates/fs-store" }
+fs-core-io = { path = "../crates/fs-core-io" }
+fs-client = { path = "../crates/fs-client" }
+fs-meta = { path = "../crates/fs-meta" }
+fs-cluster = { path = "../crates/fs-cluster" }
+fs-ec = { path = "../crates/fs-ec" }
+fs-iam = { path = "../crates/fs-iam" }
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["rt"] }
+libfuzzer-sys = { version = "0.4", optional = true }
+
+[[bin]]
+name = "request"
+path = "fuzz_targets/request.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parsers"
+path = "fuzz_targets/parsers.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+required-features = ["libfuzzer"]
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1
+debug-assertions = true
+overflow-checks = true

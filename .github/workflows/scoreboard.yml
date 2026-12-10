@@ -1,0 +1,109 @@
+# The public S3 compatibility scoreboard (§10.5 of the plan): Ceph's
+# s3-tests, pinned, run nightly in the same way against Flashscribe, the
+# last MinIO community release, RustFS, SeaweedFS and Garage. The page is
+# kept as the `scoreboard-page` artifact of each run; the website
+# repository picks up the newest one daily and
+# publishes it at https://flashscribe.dev/scoreboard/.
+name: scoreboard
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scoreboard
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: s3-tests against ${{ matrix.server }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [flashscribe, minio, rustfs, seaweedfs, garage]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: matrix.server == 'flashscribe'
+        run: rustup show active-toolchain || rustup toolchain install
+      - if: matrix.server == 'flashscribe'
+        uses: Swatinem/rust-cache@v2
+      # MinIO no longer publishes binaries or images: its last community
+      # release and the newest mc up to it are compiled from their tags
+      # (never read) and cached, as in ci.yml. RustFS needs mc for users.
+      - if: matrix.server == 'minio' || matrix.server == 'rustfs'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - if: matrix.server == 'minio' || matrix.server == 'rustfs'
+        uses: actions/cache@v4
+        with:
+          path: ~/minio-ref
+          key: minio-ref-RELEASE.2025-04-22T22-12-26Z-mc-1
+      - if: matrix.server == 'minio' || matrix.server == 'rustfs'
+        name: build MinIO and mc
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOTOOLCHAIN: auto
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p ~/minio-ref && cd ~/minio-ref
+          if [ ! -x minio ]; then
+            git clone -q --depth 1 --branch RELEASE.2025-04-22T22-12-26Z https://github.com/minio/minio src-minio
+            (cd src-minio && go build -trimpath -o ../minio .) && rm -rf src-minio
+          fi
+          if [ ! -x mc ]; then
+            tag=$(gh api --paginate 'repos/minio/mc/tags?per_page=100' --jq '.[].name' \
+              | grep -E '^RELEASE\.20[0-9]{2}-' | awk '$0 <= "RELEASE.2025-04-22T99"' | sort | tail -1)
+            git clone -q --depth 1 --branch "$tag" https://github.com/minio/mc src-mc
+            (cd src-mc && go build -trimpath -o ../mc .) && rm -rf src-mc
+          fi
+      - run: tests/s3-compat/scoreboard/run.sh ${{ matrix.server }}
+        env:
+          MINIO: /home/runner/minio-ref/minio
+          MC: /home/runner/minio-ref/mc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoreboard-${{ matrix.server }}
+          path: target/scoreboard/${{ matrix.server }}/
+          if-no-files-found: ignore
+
+  page:
+    name: build the page
+    needs: run
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scoreboard-*
+          path: results
+      - name: build
+        run: |
+          # artifacts arrive as results/scoreboard-SERVER/; the page wants results/SERVER/
+          mkdir -p by-server
+          for s in flashscribe minio rustfs seaweedfs garage; do
+            mkdir -p "by-server/$s"
+            [ -d "results/scoreboard-$s" ] && cp -r "results/scoreboard-$s/." "by-server/$s/" || true
+          done
+          # Published at flashscribe.dev/scoreboard/ by the website repository.
+          python3 tests/s3-compat/scoreboard/build_page.py by-server scoreboard-out/scoreboard \
+            --commit "${{ github.sha }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoreboard-page
+          path: scoreboard-out/
+          retention-days: 90

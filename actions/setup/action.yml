@@ -1,0 +1,160 @@
+name: Set up Flashscribe
+description: Start a Flashscribe S3 server in the job, with buckets ready, for tests that need S3.
+author: Flashscribe contributors
+branding:
+  icon: database
+  color: blue
+
+inputs:
+  version:
+    description: Release tag to install (e.g. v0.1.0), or "latest".
+    default: latest
+  access-key:
+    description: Root access key.
+    default: flashscribe
+  secret-key:
+    description: Root secret key (at least 8 characters).
+    default: flashscribe-secret
+  port:
+    description: Port to serve S3 on (127.0.0.1 only).
+    default: "9000"
+  buckets:
+    description: Buckets to create, separated by spaces, commas or new lines.
+    default: ""
+  versioned-buckets:
+    description: Buckets to create with versioning on.
+    default: ""
+  drives:
+    description: Number of drives (directories). 1 is plain; 4 or more gives erasure coding as in production.
+    default: "1"
+  data-dir:
+    description: Where the drives go (default a fresh directory under the runner's temp directory).
+    default: ""
+  server-args:
+    description: Extra arguments for `flashscribe server`.
+    default: ""
+  export-aws-env:
+    description: >-
+      Also set AWS_ENDPOINT_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION for later
+      steps, so the AWS CLI and SDKs use this server. Off by default, since it replaces any AWS
+      credentials the job already has.
+    default: "false"
+  binary-dir:
+    description: Use the `flashscribe` and `fsc` binaries in this directory instead of downloading a release.
+    default: ""
+
+outputs:
+  endpoint:
+    description: The S3 endpoint, e.g. http://127.0.0.1:9000
+    value: ${{ steps.start.outputs.endpoint }}
+  access-key:
+    description: The root access key.
+    value: ${{ inputs.access-key }}
+  secret-key:
+    description: The root secret key.
+    value: ${{ inputs.secret-key }}
+  alias:
+    description: The fsc alias set up for the server ("flashscribe").
+    value: flashscribe
+  log:
+    description: Path of the server's log file.
+    value: ${{ steps.start.outputs.log }}
+  version:
+    description: The Flashscribe version that is running.
+    value: ${{ steps.start.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: install Flashscribe
+      id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        BINARY_DIR: ${{ inputs.binary-dir }}
+        INSTALL_SH: ${{ github.action_path }}/../../scripts/install.sh
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS" in Linux|macOS) ;; *) echo "::error::setup-flashscribe runs on Linux and macOS runners (this is $RUNNER_OS); on Windows, use the container image as a service"; exit 1 ;; esac
+        if [ -n "$BINARY_DIR" ]; then
+          bin=$(cd "$BINARY_DIR" && pwd)
+          [ -x "$bin/flashscribe" ] && [ -x "$bin/fsc" ] || { echo "::error::binary-dir $BINARY_DIR has no flashscribe and fsc"; exit 1; }
+        else
+          bin="$RUNNER_TEMP/flashscribe-bin"
+          FLASHSCRIBE_VERSION="$VERSION" FLASHSCRIBE_BIN_DIR="$bin" FLASHSCRIBE_NO_UP=1 sh "$INSTALL_SH"
+        fi
+        echo "$bin" >> "$GITHUB_PATH"
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
+
+    - name: start Flashscribe
+      id: start
+      shell: bash
+      env:
+        BIN: ${{ steps.install.outputs.bin }}
+        AK: ${{ inputs.access-key }}
+        SK: ${{ inputs.secret-key }}
+        PORT: ${{ inputs.port }}
+        DRIVES: ${{ inputs.drives }}
+        DATA: ${{ inputs.data-dir }}
+        SERVER_ARGS: ${{ inputs.server-args }}
+      run: |
+        set -euo pipefail
+        echo "::add-mask::$SK"
+        [ "${#SK}" -ge 8 ] || { echo "::error::secret-key must be at least 8 characters"; exit 1; }
+        case "$DRIVES" in ''|*[!0-9]*) echo "::error::drives must be a number"; exit 1 ;; esac
+        DATA=${DATA:-$RUNNER_TEMP/flashscribe-data}
+        if [ "$DRIVES" -gt 1 ]; then
+          for i in $(seq 1 "$DRIVES"); do mkdir -p "$DATA/d$i"; done
+          vol="$DATA/d{1...$DRIVES}"
+        else
+          mkdir -p "$DATA"; vol="$DATA"
+        fi
+        log="$RUNNER_TEMP/flashscribe.log"
+        ep="http://127.0.0.1:$PORT"
+        # shellcheck disable=SC2086 # SERVER_ARGS is split on purpose
+        FLASHSCRIBE_ROOT_USER="$AK" FLASHSCRIBE_ROOT_PASSWORD="$SK" \
+          nohup "$BIN/flashscribe" server --address "127.0.0.1:$PORT" $SERVER_ARGS "$vol" > "$log" 2>&1 &
+        echo $! > "$RUNNER_TEMP/flashscribe.pid"
+        for _ in $(seq 1 300); do
+          curl -fsS -o /dev/null "$ep/health/ready" 2>/dev/null && break
+          if ! kill -0 "$(cat "$RUNNER_TEMP/flashscribe.pid")" 2>/dev/null; then
+            echo "::error::Flashscribe exited at startup"; cat "$log"; exit 1
+          fi
+          sleep 0.2
+        done
+        curl -fsS -o /dev/null "$ep/health/ready" || { echo "::error::Flashscribe was not ready within 60 s"; cat "$log"; exit 1; }
+        version=$("$BIN/flashscribe" version | head -1)
+        echo "endpoint=$ep" >> "$GITHUB_OUTPUT"
+        echo "log=$log" >> "$GITHUB_OUTPUT"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "$version serving $ep ($DRIVES drive(s) in $DATA; log $log)"
+
+    - name: buckets
+      shell: bash
+      env:
+        BIN: ${{ steps.install.outputs.bin }}
+        EP: ${{ steps.start.outputs.endpoint }}
+        AK: ${{ inputs.access-key }}
+        SK: ${{ inputs.secret-key }}
+        BUCKETS: ${{ inputs.buckets }}
+        VERSIONED: ${{ inputs.versioned-buckets }}
+      run: |
+        set -euo pipefail
+        "$BIN/fsc" alias set flashscribe "$EP" "$AK" "$SK" >/dev/null
+        for b in $(echo "$BUCKETS" | tr ',' ' '); do "$BIN/fsc" mb -p "flashscribe/$b" >/dev/null && echo "bucket $b"; done
+        for b in $(echo "$VERSIONED" | tr ',' ' '); do "$BIN/fsc" mb -p --with-versioning "flashscribe/$b" >/dev/null && echo "bucket $b (versioned)"; done
+
+    - name: AWS environment
+      if: inputs.export-aws-env == 'true'
+      shell: bash
+      env:
+        EP: ${{ steps.start.outputs.endpoint }}
+        AK: ${{ inputs.access-key }}
+        SK: ${{ inputs.secret-key }}
+      run: |
+        {
+          echo "AWS_ENDPOINT_URL=$EP"
+          echo "AWS_ACCESS_KEY_ID=$AK"
+          echo "AWS_SECRET_ACCESS_KEY=$SK"
+          echo "AWS_REGION=us-east-1"
+        } >> "$GITHUB_ENV"

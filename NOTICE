@@ -1,0 +1,8 @@
+Flashscribe
+Copyright 2026 The Flashscribe Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Flashscribe is a clean-room implementation of the Amazon S3 API. It contains
+no code derived from MinIO or any other AGPL-licensed project. See
+docs/clean-room.md.

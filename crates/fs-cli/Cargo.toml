@@ -1,0 +1,24 @@
+[package]
+name = "fs-cli"
+description = "fsc: the Flashscribe command-line client (mc-compatible command names)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "fsc"
+path = "src/main.rs"
+
+[dependencies]
+fs-client.workspace = true
+ureq = "2"
+serde_json = "1"
+roxmltree = "0.21"
+md-5 = "0.11"
+base64 = "0.22"
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+
+[lints]
+workspace = true

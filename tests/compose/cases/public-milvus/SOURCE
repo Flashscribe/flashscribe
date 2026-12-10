@@ -1,0 +1,13 @@
+Repository: https://github.com/milvus-io/milvus
+Commit:     6af72fa252bdea81d388d4c7f1be0ee360f11a71
+File:       deployments/docker/standalone/docker-compose.yml (lines 47-63)
+Licence:    Apache-2.0 (LICENSE at the commit above)
+Excerpt:    the `minio` service, unchanged. etcd and Milvus itself are left out;
+            Milvus reaches MinIO at minio:9000 with the keys minioadmin /
+            minioadmin and creates its bucket (`a-bucket` by default) itself.
+What it relies on:
+  - the image milvusdb/minio (Milvus's mirror of MinIO);
+  - the legacy variables MINIO_ACCESS_KEY / MINIO_SECRET_KEY, not
+    MINIO_ROOT_USER / MINIO_ROOT_PASSWORD;
+  - a bind mount under ./volumes that Docker creates as root;
+  - `mc ready local` as the health check.

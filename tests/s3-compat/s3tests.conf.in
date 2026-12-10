@@ -1,0 +1,60 @@
+# s3-tests configuration for Flashscribe. Generated into the work dir by run.sh.
+# The credentials are the public, well-known s3-tests fixtures; from M3 the
+# harness provisions these users on the server through `fsc admin user add`.
+[DEFAULT]
+host = @HOST@
+port = @PORT@
+is_secure = False
+ssl_verify = False
+
+[fixtures]
+bucket prefix = fs-{random}-
+iam name prefix = s3-tests-
+iam path prefix = /s3-tests/
+
+[s3 main]
+# A lifecycle "day" lasts this many seconds on the test server
+# (FLASHSCRIBE_LIFECYCLE_DEBUG_DAY_SECS in run.sh).
+lc_debug_interval = 2
+display_name = M. Tester
+user_id = testid
+email = tester@example.com
+api_name = default
+access_key = 0555b35654ad1656d804
+secret_key = h7GhxuBLTrlhVUyxSPUKUV8r/2EI4ngqJxD7iBdBYLhwluN30JaT3Q==
+
+[s3 alt]
+display_name = john.doe
+email = john.doe@example.com
+user_id = 56789abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234
+access_key = NOPQRSTUVWXYZABCDEFG
+secret_key = nopqrstuvwxyzabcdefghijklmnabcdefghijklm
+
+[s3 tenant]
+display_name = testx$tenanteduser
+user_id = testx$9876543210abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+access_key = HIJKLMNOPQRSTUVWXYZA
+secret_key = opqrstuvwxyzabcdefghijklmnopqrstuvwxyzab
+email = tenanteduser@example.com
+tenant = testx
+
+[iam]
+email = s3@example.com
+user_id = 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+access_key = ABCDEFGHIJKLMNOPQRST
+secret_key = abcdefghijklmnopqrstuvwxyzabcdefghijklmn
+display_name = youruseridhere
+
+[iam root]
+access_key = AAAAAAAAAAAAAAAAAAaa
+secret_key = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+account_id = RGW11111111111111111
+user_id = RGW11111111111111111
+email = account1@example.com
+
+[iam alt root]
+access_key = BBBBBBBBBBBBBBBBBBbb
+secret_key = bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+account_id = RGW22222222222222222
+user_id = RGW22222222222222222
+email = account2@example.com

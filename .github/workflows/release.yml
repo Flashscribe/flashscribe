@@ -1,0 +1,225 @@
+name: release
+
+# Push a tag like v0.1.0 to publish: static binaries for Linux (musl) and
+# macOS, .deb and .rpm packages (amd64, arm64), SHA-256 files, a filled-in
+# Homebrew formula, the Helm chart (a release file and an OCI artifact at
+# oci://ghcr.io/<owner>/charts/flashscribe), and a multi-arch container
+# image on ghcr.io (and Docker Hub, when the repository variable
+# DOCKERHUB_REPOSITORY and the secrets DOCKERHUB_USERNAME/DOCKERHUB_TOKEN
+# are set). Asset names carry no version, so
+# releases/latest/download/<asset> always works (scripts/install.sh).
+#
+# Supply chain: every release file is signed with cosign, keyless (a
+# Sigstore bundle `<file>.sigstore.json` next to it, bound to this
+# workflow's identity), the workspace's dependencies are published as SPDX
+# and CycloneDX SBOMs (signed the same way), and the image is signed by
+# digest and carries BuildKit SBOM and provenance attestations. README.md
+# ("Verifying a release") has the commands.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-apple-darwin, os: macos-13 }
+          - { target: aarch64-apple-darwin, os: macos-14 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add ${{ matrix.target }}
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: build
+        shell: bash
+        run: |
+          t=${{ matrix.target }}
+          if [[ $t == *musl ]]; then export "CC_${t//-/_}=musl-gcc"; fi
+          cargo build --release --locked --target "$t" -p fs-server -p fs-cli -p fs-operator
+      - name: smoke test
+        shell: bash
+        run: |
+          d=target/${{ matrix.target }}/release
+          "$d/flashscribe" version
+          "$d/fsc" --version
+          mkdir -p /tmp/fs-smoke
+          FLASHSCRIBE_ROOT_USER=smoke FLASHSCRIBE_ROOT_PASSWORD=smoke-secret-123 \
+            "$d/flashscribe" server --address 127.0.0.1:9555 /tmp/fs-smoke &
+          for i in $(seq 1 50); do curl -fsS http://127.0.0.1:9555/health/ready && break; sleep 0.2; done
+          "$d/fsc" alias set smoke http://127.0.0.1:9555 smoke smoke-secret-123
+          "$d/fsc" mb smoke/bkt
+          echo hello | "$d/fsc" pipe smoke/bkt/k
+          test "$("$d/fsc" cat smoke/bkt/k)" = hello
+          curl -fsS http://127.0.0.1:9555/flashscribe/console/ | grep -q Flashscribe
+          kill %1
+      - name: package
+        shell: bash
+        run: |
+          t=${{ matrix.target }}
+          mkdir -p dist stage
+          cp target/$t/release/flashscribe target/$t/release/fsc target/$t/release/flashscribe-operator stage/
+          strip stage/flashscribe stage/fsc stage/flashscribe-operator || true
+          cp LICENSE NOTICE README.md stage/
+          tar -czf dist/flashscribe-$t.tar.gz -C stage .
+          cd dist
+          if command -v sha256sum >/dev/null; then sha256sum flashscribe-$t.tar.gz > flashscribe-$t.tar.gz.sha256
+          else shasum -a 256 flashscribe-$t.tar.gz > flashscribe-$t.tar.gz.sha256; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/
+
+  publish:
+    name: publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write # keyless signing (Sigstore)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: tag matches the Cargo version
+        run: |
+          want=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "${GITHUB_REF_NAME#v}" = "$want" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $want"; exit 1; }
+      - name: homebrew formula
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          f=dist/flashscribe.rb
+          sed "s/VERSION/$v/g" packaging/homebrew/flashscribe.rb > "$f"
+          for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do
+            key=SHA256_$(echo "$t" | tr 'a-z-' 'A-Z_')
+            sum=$(cut -d' ' -f1 "dist/flashscribe-$t.tar.gz.sha256")
+            sed -i "s/$key/$sum/" "$f"
+          done
+          cp scripts/install.sh dist/
+          ls -la dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - name: deb and rpm packages
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
+          for a in amd64:x86_64 arm64:aarch64; do
+            rm -rf build/package && mkdir -p build/package
+            tar -xzf "dist/flashscribe-${a##*:}-unknown-linux-musl.tar.gz" -C build/package ./flashscribe ./fsc
+            VERSION="$v" ARCH="${a%%:*}" "$(go env GOPATH)/bin/nfpm" package -f packaging/linux/nfpm.yaml -p deb -t "dist/flashscribe-linux-${a%%:*}.deb"
+            VERSION="$v" ARCH="${a%%:*}" "$(go env GOPATH)/bin/nfpm" package -f packaging/linux/nfpm.yaml -p rpm -t "dist/flashscribe-linux-${a##*:}.rpm"
+          done
+          (cd dist && for f in *.deb *.rpm; do sha256sum "$f" > "$f.sha256"; done)
+          ls -la dist/*.deb dist/*.rpm
+      - name: Helm chart
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          helm package deploy/helm/flashscribe --version "$v" --app-version "$v" -d build/chart
+          cp "build/chart/flashscribe-$v.tgz" dist/flashscribe-helm-chart.tgz
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/flashscribe.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: dist/flashscribe.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: sigstore/cosign-installer@v3
+      - name: sign release files
+        run: |
+          files=$(ls dist)
+          for f in $files; do
+            cosign sign-blob --yes --bundle "dist/$f.sigstore.json" "dist/$f" >/dev/null
+          done
+          # Check one signature the way a user would.
+          cosign verify-blob \
+            --bundle dist/flashscribe-x86_64-unknown-linux-musl.tar.gz.sigstore.json \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            dist/flashscribe-x86_64-unknown-linux-musl.tar.gz
+      - name: github release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag
+      - name: image binaries
+        run: |
+          for a in amd64:x86_64 arm64:aarch64; do
+            mkdir -p "bin/${a%%:*}"
+            tar -xzf "dist/flashscribe-${a##*:}-unknown-linux-musl.tar.gz" -C "bin/${a%%:*}" ./flashscribe ./fsc ./flashscribe-operator
+          done
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Docker Hub login
+        if: vars.DOCKERHUB_REPOSITORY != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image
+        env:
+          DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          imgs=("ghcr.io/${GITHUB_REPOSITORY,,}")
+          [ -n "$DOCKERHUB_REPOSITORY" ] && imgs+=("docker.io/$DOCKERHUB_REPOSITORY")
+          tags=()
+          for i in "${imgs[@]}"; do tags+=(-t "$i:$v" -t "$i:latest"); done
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --sbom=true --provenance=mode=max --metadata-file /tmp/image.json \
+            -f packaging/docker/Dockerfile.release "${tags[@]}" .
+          digest=$(jq -r '."containerimage.digest"' /tmp/image.json)
+          for i in "${imgs[@]}"; do
+            cosign sign --yes "$i@$digest"
+            cosign verify "$i@$digest" \
+              --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+          done
+      # The chart as an OCI artifact next to the image:
+      #   helm install store oci://ghcr.io/flashscribe/charts/flashscribe --version 0.1.0
+      - name: Helm chart to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          owner=${GITHUB_REPOSITORY_OWNER,,}
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "build/chart/flashscribe-$v.tgz" "oci://ghcr.io/$owner/charts" 2>&1 | tee /tmp/helm-push.txt
+          digest=$(sed -n 's/^Digest: //p' /tmp/helm-push.txt)
+          cosign sign --yes "ghcr.io/$owner/charts/flashscribe@$digest"
+          # Install it back the way users will (template only: no cluster here).
+          helm template store "oci://ghcr.io/$owner/charts/flashscribe" --version "$v" \
+            | grep -q "image: \"ghcr.io/flashscribe/flashscribe:$v\

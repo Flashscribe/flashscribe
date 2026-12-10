@@ -1,0 +1,46 @@
+# cargo-deny: licenses, security advisories, crate sources (CI job "supply chain").
+#   cargo deny check
+
+[graph]
+all-features = true
+# The targets Flashscribe is built for (release archives, CI, development).
+# Crates only other targets pull in (such as wasm32-only ones) are not
+# shipped, so not checked.
+targets = [
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+]
+
+[advisories]
+# RustSec advisories fail the build; an exception needs an entry here with
+# the advisory id and the reason it does not apply.
+ignore = []
+
+[licenses]
+# Licenses compatible with shipping Flashscribe under Apache-2.0. Anything
+# else (copyleft in particular) fails until reviewed.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "MIT",
+  "BSD-3-Clause",
+  "BSD-2-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

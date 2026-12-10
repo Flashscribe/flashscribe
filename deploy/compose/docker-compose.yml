@@ -1,0 +1,29 @@
+# Flashscribe, one server. The quickest way to run it with Docker Compose:
+#
+#   curl -fsSLO https://raw.githubusercontent.com/flashscribe/flashscribe/master/deploy/compose/docker-compose.yml
+#   FLASHSCRIBE_ROOT_PASSWORD='a long secret' docker compose up -d
+#
+# S3 on http://localhost:9000, the console on http://localhost:9001. Set the
+# credentials in the environment or in a .env file next to this one; the
+# defaults are for trying it out only. FLASHSCRIBE_VERSION pins a release
+# (e.g. 0.1.0); the default is the latest.
+#
+# A cluster over several machines' worth of nodes: docker-compose.distributed.yml.
+
+services:
+  flashscribe:
+    image: ${FLASHSCRIBE_IMAGE:-ghcr.io/flashscribe/flashscribe}:${FLASHSCRIBE_VERSION:-latest}
+    command: server --console-address :9001
+    restart: unless-stopped
+    ports:
+      - "${FLASHSCRIBE_PORT:-9000}:9000"
+      - "${FLASHSCRIBE_CONSOLE_PORT:-9001}:9001"
+    environment:
+      FLASHSCRIBE_ROOT_USER: ${FLASHSCRIBE_ROOT_USER:-admin}
+      FLASHSCRIBE_ROOT_PASSWORD: ${FLASHSCRIBE_ROOT_PASSWORD:-change-me-please}
+    volumes:
+      - data:/data
+    # The image's own health check (GET /health/live) applies.
+
+volumes:
+  data:

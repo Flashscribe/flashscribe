@@ -1,0 +1,14 @@
+Repository: https://github.com/databricks/docker-spark-iceberg
+Commit:     cf617dc29e8672792e76b9bcf6017af52f570020
+File:       docker-compose.yml (lines 54-89)
+Licence:    Apache-2.0 (LICENSE at the commit above)
+Excerpt:    the `minio` and `mc` services and the `iceberg_net` network,
+            unchanged. Spark and the Iceberg REST catalog are left out; they
+            write to s3://warehouse through http://minio:9000.
+What it relies on:
+  - `minio/minio` with no tag and `command: ["server", ...]`;
+  - MINIO_DOMAIN=minio with the network alias warehouse.minio, so
+    virtual-host requests to warehouse.minio:9000 reach the bucket;
+  - an mc init container that loops on `mc alias set`, then
+    `mc rm -r --force` (on a bucket that does not exist yet), `mc mb` and
+    `mc anonymous set public`, then stays up with `tail -f /dev/null`.

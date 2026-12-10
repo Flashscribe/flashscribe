@@ -1,0 +1,17 @@
+[package]
+name = "fs-search"
+description = "Flashscribe search: text extraction, full-text (BM25), embeddings, IVF vector index and hybrid ranking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes = "1"
+miniz_oxide = "0.9.1"
+parquet = { version = "60.2.0", default-features = false, features = ["snap"] }
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "testcontainers-flashscribe"
+version = "0.1.0"
+description = "Testcontainers module for Flashscribe, an S3-compatible object store"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.9"
+keywords = ["testcontainers", "s3", "flashscribe", "minio", "testing"]
+classifiers = ["Framework :: Pytest", "Topic :: Software Development :: Testing"]
+dependencies = ["testcontainers>=4"]
+
+[project.optional-dependencies]
+boto3 = ["boto3"]
+minio = ["minio"]
+test = ["pytest", "boto3", "minio"]
+
+[project.urls]
+Homepage = "https://flashscribe.dev"
+Source = "https://github.com/flashscribe/flashscribe/tree/master/testcontainers/python"

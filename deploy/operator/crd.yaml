@@ -1,0 +1,77 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: flashscribeclusters.flashscribe.io
+spec:
+  group: flashscribe.io
+  scope: Namespaced
+  names:
+    kind: FlashscribeCluster
+    plural: flashscribeclusters
+    singular: flashscribecluster
+    shortNames: [fsc]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: Nodes, type: integer, jsonPath: .spec.nodes}
+        - {name: Ready, type: integer, jsonPath: .status.readyNodes}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+        - {name: Endpoint, type: string, jsonPath: .status.endpoint}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                nodes:
+                  type: integer
+                  description: 1 (standalone) or 4 and more (a distributed cluster). Fixed once created.
+                  minimum: 1
+                drivesPerNode:
+                  type: integer
+                  minimum: 1
+                  maximum: 32
+                image:
+                  type: string
+                storage:
+                  type: object
+                  properties:
+                    size: {type: string}
+                    metadataSize: {type: string}
+                    storageClassName: {type: string}
+                credentialsSecret:
+                  type: string
+                  description: An existing secret with rootUser, rootPassword and clusterSecret; generated when empty.
+                tls:
+                  type: object
+                  properties:
+                    secretName: {type: string}
+                    ca: {type: boolean}
+                serviceType:
+                  type: string
+                  enum: [ClusterIP, NodePort, LoadBalancer]
+                env:
+                  type: array
+                  description: Extra environment (KMS, identity providers, OPA, notification targets).
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                resources:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                phase: {type: string}
+                message: {type: string}
+                nodes: {type: integer}
+                readyNodes: {type: integer}
+                endpoint: {type: string}
+                credentialsSecret: {type: string}
+                observedGeneration: {type: integer}

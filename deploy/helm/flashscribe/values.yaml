@@ -1,0 +1,82 @@
+# Flashscribe on Kubernetes.
+#
+# replicas: 1 runs one standalone server over `drivesPerNode` volumes.
+# replicas >= 4 runs a distributed cluster: object metadata on Raft ranges
+# replicated across the pods, one erasure set over every pod's drives. Pods
+# form the cluster on their own from a shared secret (no join tokens to
+# copy); pod 0 creates it.
+
+image:
+  repository: ghcr.io/flashscribe/flashscribe
+  tag: ""                 # default: the chart's appVersion
+  pullPolicy: IfNotPresent
+
+replicas: 1
+drivesPerNode: 4
+
+persistence:
+  size: 10Gi
+  storageClass: ""        # default storage class
+  accessMode: ReadWriteOnce
+
+# The root user. Without existingSecret, a secret is generated on install
+# and kept on upgrades (keys: rootUser, rootPassword, clusterSecret).
+auth:
+  rootUser: admin
+  rootPassword: ""        # generated when empty
+  existingSecret: ""
+
+# TLS: a kubernetes.io/tls secret (tls.crt, tls.key). With ca: true it
+# also holds ca.crt, trusted for node-to-node traffic and client
+# certificates (AssumeRoleWithCertificate).
+tls:
+  enabled: false
+  secretName: ""
+  ca: false
+
+service:
+  type: ClusterIP
+  port: 9000
+  annotations: {}
+
+# Distributed mode.
+cluster:
+  # Voters per metadata range (odd; 5 survives two pods down).
+  replicas: 5
+  # Seconds a pod may be unreachable before its metadata moves elsewhere.
+  deadSecs: 30
+  # The cluster's own state (identity, metadata replicas), per pod.
+  metadataSize: 2Gi
+  # Spread pods over nodes (ScheduleAnyway) so a node loss takes one pod.
+  spreadOverNodes: true
+
+# Extra environment (KMS, OpenID Connect, LDAP, OPA, notification targets...),
+# e.g. - name: FLASHSCRIBE_KMS_VAULT_ENDPOINT
+#        value: https://vault:8200
+extraEnv: []
+# Extra environment from secrets/config maps.
+extraEnvFrom: []
+
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+podSecurityContext:
+  fsGroup: 1000
+  runAsUser: 1000
+  runAsNonRoot: true
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+# A Prometheus Operator ServiceMonitor (metrics are public to it).
+serviceMonitor:
+  enabled: false
+  interval: 30s

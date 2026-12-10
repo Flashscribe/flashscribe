@@ -1,0 +1,77 @@
+# flashscribe-operator: kubectl apply -f deploy/operator/crd.yaml -f deploy/operator/operator.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flashscribe-operator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flashscribe-operator
+  namespace: flashscribe-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flashscribe-operator
+rules:
+  - apiGroups: [flashscribe.io]
+    resources: [flashscribeclusters]
+    verbs: [get, list, watch]
+  - apiGroups: [flashscribe.io]
+    resources: [flashscribeclusters/status]
+    verbs: [get, patch, update]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, list, create, patch, update]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [apps]
+    resources: [statefulsets]
+    verbs: [get, list, create, patch, update]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, create, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flashscribe-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flashscribe-operator
+subjects:
+  - kind: ServiceAccount
+    name: flashscribe-operator
+    namespace: flashscribe-operator
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flashscribe-operator
+  namespace: flashscribe-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: flashscribe-operator}
+  template:
+    metadata:
+      labels: {app: flashscribe-operator}
+    spec:
+      serviceAccountName: flashscribe-operator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: operator
+          image: ghcr.io/flashscribe/flashscribe:latest
+          command: [flashscribe-operator]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

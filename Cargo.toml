@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0-rc.1"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.90"
+repository = "https://github.com/flashscribe/flashscribe"
+publish = false
+
+[workspace.dependencies]
+fs-core-io = { path = "crates/fs-core-io" }
+fs-sim = { path = "crates/fs-sim" }
+fs-meta = { path = "crates/fs-meta" }
+fs-store = { path = "crates/fs-store" }
+fs-ec = { path = "crates/fs-ec" }
+fs-s3 = { path = "crates/fs-s3" }
+fs-iam = { path = "crates/fs-iam" }
+fs-client = { path = "crates/fs-client" }
+fs-raft = { path = "crates/fs-raft" }
+fs-cluster = { path = "crates/fs-cluster" }
+fs-index = { path = "crates/fs-index" }
+fs-search = { path = "crates/fs-search" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
+
+[profile.release]
+debug = 1
+
+
+# Hot dependencies are optimised even in debug builds, so tests and
+# simulations stay fast without changing our own code's debug experience.
+[profile.dev.package.reed-solomon-simd]
+opt-level = 3
+[profile.dev.package.blake3]
+opt-level = 3
+[profile.dev.package.redb]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.crc32c]
+opt-level = 3
+[profile.dev.package.md-5]
+opt-level = 3
+[profile.dev.package.lz4_flex]
+opt-level = 3

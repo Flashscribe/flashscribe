@@ -1,0 +1,209 @@
+{{- $full := include "flashscribe.fullname" . }}
+{{- $n := int .Values.drivesPerNode }}
+{{- $dist := include "flashscribe.distributed" . }}
+{{- $scheme := include "flashscribe.scheme" . }}
+{{- $hl := include "flashscribe.headless" . }}
+{{- $domain := printf "%s.%s.svc.cluster.local" $hl .Release.Namespace }}
+{{- if and $dist (lt (int .Values.replicas) 4) }}
+{{- fail "a distributed cluster needs at least 4 replicas (1 runs standalone)" }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $full }}
+  labels:
+    {{- include "flashscribe.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $hl }}
+  replicas: {{ .Values.replicas }}
+  # Pods start together: they wait for each other to form the cluster.
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      {{- include "flashscribe.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "flashscribe.selector" . | nindent 8 }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and $dist .Values.cluster.spreadOverNodes }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "flashscribe.selector" . | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: flashscribe
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - server
+            {{- if .Values.tls.enabled }}
+            - --certs-dir
+            - /certs
+            {{- end }}
+            {{- if $dist }}
+            - --cluster-dir
+            - /data/meta
+            {{- end }}
+            - {{ if eq $n 1 }}/data/d1{{ else }}/data/d{1...{{ $n }}}{{ end }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: FLASHSCRIBE_ADDRESS
+              value: ":9000"
+            - name: FLASHSCRIBE_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "flashscribe.secret" . }}
+                  key: rootUser
+            - name: FLASHSCRIBE_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "flashscribe.secret" . }}
+                  key: rootPassword
+            {{- if $dist }}
+            - name: FLASHSCRIBE_CLUSTER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "flashscribe.secret" . }}
+                  key: clusterSecret
+            - name: FLASHSCRIBE_ADVERTISE
+              value: "{{ $scheme }}://$(POD_NAME).{{ $domain }}:9000"
+            - name: FLASHSCRIBE_CLUSTER_JOIN_PEER
+              value: "{{ $scheme }}://{{ $full }}-0.{{ $domain }}:9000"
+            - name: FLASHSCRIBE_CLUSTER_METADATA
+              value: "on"
+            - name: FLASHSCRIBE_CLUSTER_NODES
+              value: {{ .Values.replicas | quote }}
+            - name: FLASHSCRIBE_CLUSTER_REPLICAS
+              value: {{ min .Values.cluster.replicas .Values.replicas | quote }}
+            - name: FLASHSCRIBE_CLUSTER_DEAD_SECS
+              value: {{ .Values.cluster.deadSecs | quote }}
+            {{- if .Values.tls.ca }}
+            - name: FLASHSCRIBE_CLUSTER_CA
+              value: /certs/CAs/ca.crt
+            {{- end }}
+            {{- end }}
+            {{- if .Values.serviceMonitor.enabled }}
+            - name: FLASHSCRIBE_PROMETHEUS_AUTH_TYPE
+              value: public
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: s3
+              containerPort: 9000
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: s3
+              scheme: {{ upper $scheme }}
+            periodSeconds: 5
+            failureThreshold: 120
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: s3
+              scheme: {{ upper $scheme }}
+            periodSeconds: 15
+            failureThreshold: 4
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: s3
+              scheme: {{ upper $scheme }}
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- range $i := until $n }}
+            - name: data{{ add1 $i }}
+              mountPath: /data/d{{ add1 $i }}
+            {{- end }}
+            {{- if $dist }}
+            - name: meta
+              mountPath: /data/meta
+            {{- end }}
+            {{- if .Values.tls.enabled }}
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.tls.enabled }}
+        - name: certs
+          secret:
+            secretName: {{ required "tls.secretName is required with tls.enabled" .Values.tls.secretName }}
+            items:
+              - key: tls.crt
+                path: public.crt
+              - key: tls.key
+                path: private.key
+              {{- if .Values.tls.ca }}
+              - key: ca.crt
+                path: CAs/ca.crt
+              {{- end }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    {{- range $i := until $n }}
+    - metadata:
+        name: data{{ add1 $i }}
+      spec:
+        accessModes: [{{ $.Values.persistence.accessMode }}]
+        {{- with $.Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $.Values.persistence.size }}
+    {{- end }}
+    {{- if $dist }}
+    - metadata:
+        name: meta
+      spec:
+        accessModes: [{{ .Values.persistence.accessMode }}]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.cluster.metadataSize }}
+    {{- end }}
