@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The compose-file swap (docs/architecture-and-mvp.md §10.3, exit test).
+# The compose-file swap: a MinIO compose file runs with the image line changed.
 #
 # Each case in tests/compose/cases/ is a compose file written for MinIO
 # (`minio/minio`, often with a `minio/mc` init container). For each:

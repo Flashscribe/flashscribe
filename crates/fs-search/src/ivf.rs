@@ -471,7 +471,7 @@ mod tests {
         assert_eq!(again.lists, ix.lists);
     }
 
-    /// The I2 exit criterion: recall@10 ≥ 0.9 at 1M chunks.
+    /// The target: recall@10 ≥ 0.9 at 1M chunks.
     /// `cargo test --release -p fs-search -- --ignored recall_at_1m`
     #[test]
     #[ignore = "1M vectors: run in release mode"]

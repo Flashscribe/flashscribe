@@ -8,7 +8,7 @@ We aim to acknowledge reports within three working days and to agree on a disclo
 
 ## Supported versions
 
-Until the first general-availability release (R1), fixes go to the default branch and the latest tagged release. From R1 on, the latest two minor versions receive security fixes, on release branches.
+Until the first general-availability release, fixes go to the default branch and the latest tagged release. From then on, the latest two minor versions receive security fixes, on release branches.
 
 Release files and images are signed (cosign, keyless) and come with SBOMs; README.md ("Verifying a release") shows how to check them.
 

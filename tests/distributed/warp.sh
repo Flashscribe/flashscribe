@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# M6 exit criterion with warp itself: "kill any M nodes under warp load with
-# zero errors on reads". Six processes with three drives each (three 3+3
+# With warp itself: kill any M nodes under warp load with zero errors on
+# reads. Six processes with three drives each (three 3+3
 # erasure sets, one drive per node; metadata ranges with five voters), warp
 # `mixed` load (GET, STAT, PUT, DELETE) on the four nodes that stay up, as a
 # load balancer that drops dead nodes would send it, and nodes 2 and 5

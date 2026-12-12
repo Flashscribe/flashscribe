@@ -123,7 +123,7 @@ fsc graph suggest ALIAS/BUCKET/KEY [-k N]                 # unlinked objects pre
 fsc search query ALIAS/BUCKET WORDS --expand --rerank gnn  # order expanded objects by predicted affinity
 ```
 
-Suggestions and reranked hits are checked like any graph node or hit. Reranking is opt-in: on the internal evaluation it does not beat plain expansion (see `docs/architecture-and-mvp.md`, I4).
+Suggestions and reranked hits are checked like any graph node or hit. Reranking is opt-in: in our evaluation it does not beat plain expansion.
 
 ## MCP
 

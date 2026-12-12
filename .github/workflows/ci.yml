@@ -175,7 +175,7 @@ jobs:
       - run: tests/replication/site.sh
 
   warp:
-    name: warp mixed load, two of six nodes killed (M6 exit criterion)
+    name: warp mixed load, two of six nodes killed
     runs-on: ubuntu-24.04
     needs: rust
     timeout-minutes: 40
@@ -603,7 +603,7 @@ jobs:
           name: perf-results
           path: tests/perf/results/
 
-  # §10.3 exit test: compose files written for MinIO run on the image with
+  # Compose files written for MinIO run on the image with
   # only the swap of scripts/minio-compose-swap.py (docs/minio-compose.md).
   compose:
     name: MinIO compose files, swapped
@@ -709,7 +709,7 @@ jobs:
           name: parity-results
           path: tests/parity/results/
 
-  # M4 exit criterion 1 on a real cloud VM (a fresh GitHub-hosted runner):
+  # A fresh machine to a working console, on a real cloud VM (a fresh GitHub-hosted runner):
   # the static release archive, built as the release workflow does, is
   # served as a local mirror; install.sh and `flashscribe up` (TLS, systemd
   # unit) run as root and are timed until the console answers.
@@ -737,7 +737,7 @@ jobs:
           path: dist/
 
   fresh-vm:
-    name: fresh VM to console (M4 exit criterion)
+    name: fresh VM to console
     runs-on: ubuntu-24.04
     needs: release-archive
     timeout-minutes: 15

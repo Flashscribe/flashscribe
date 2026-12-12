@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Two nodes killed at once under load (M6 exit criterion: "kill any M nodes
-# under load with zero errors on reads"). Six processes with three drives
+# Two nodes killed at once under load (any M nodes
+# killed under load, with zero errors on reads). Six processes with three drives
 # each: three 3+3 erasure sets with one drive per node, and object metadata
 # on Raft ranges with five voters, so two nodes down leave every set a write
 # quorum and every range a quorum. `fsc bench` (every GET verified) runs over

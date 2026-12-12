@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Load, node loss and rolling upgrade (M6 exit criteria), on four
+# Load, node loss and rolling upgrade, on four
 # processes (one 4+4 erasure set, metadata on Raft ranges), with `fsc
 # bench` (warp-style mixed load; every GET verified) spread over all nodes
 # and retrying another node when one is unreachable, as a load balancer

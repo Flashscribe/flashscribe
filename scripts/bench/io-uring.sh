@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The io_uring question (docs/architecture-and-mvp.md, M2 notes): would an
+# The io_uring question: would an
 # io_uring disk backend make Flashscribe faster? Measures, on this machine:
 #   1. fio: io_uring against blocking I/O (psync, what Flashscribe does) on
 #      Flashscribe's I/O patterns: concurrent sequential shard writes ended

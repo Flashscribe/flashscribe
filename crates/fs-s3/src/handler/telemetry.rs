@@ -1,4 +1,4 @@
-//! Anonymous usage telemetry: opt-in, off by default (§10.6 of the plan).
+//! Anonymous usage telemetry: opt-in, off by default.
 //!
 //! Nothing is sent unless the operator sets `FLASHSCRIBE_TELEMETRY=on` and
 //! names a collector with `FLASHSCRIBE_TELEMETRY_URL`. The report is exactly

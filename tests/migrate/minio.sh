@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# M4 exit criterion, against MinIO itself: `fsc migrate` from a real MinIO
+# Against MinIO itself: `fsc migrate` from a real MinIO
 # server (run as a black box) to Flashscribe, and `fsc admin iam import` of
 # an archive written by `mc admin cluster iam export`.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# M4 exit criterion 1: a fresh machine to a working console in under 5
+# A fresh machine to a working console in under 5
 # minutes. Run as root on a machine with no Flashscribe state: installs
 # from a release directory (the published release, or a mirror of it) with
 # scripts/install.sh, lets `flashscribe up` set up credentials, TLS and a

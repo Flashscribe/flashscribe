@@ -1,4 +1,4 @@
-# The public S3 compatibility scoreboard (§10.5 of the plan): Ceph's
+# The public S3 compatibility scoreboard: Ceph's
 # s3-tests, pinned, run nightly in the same way against Flashscribe, the
 # last MinIO community release, RustFS, SeaweedFS and Garage. The page is
 # kept as the `scoreboard-page` artifact of each run; the website

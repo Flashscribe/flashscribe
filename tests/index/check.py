@@ -188,7 +188,7 @@ def main():
             con.sql(f'SELECT count(*) FROM fs.metadata."{bucket}" WHERE is_latest').fetchone()
             times.append(time.time() - t0)
         times.sort()
-        # The I1 exit criterion: metadata queryable in under 5 s (p99).
+        # The target: metadata queryable in under 5 s (p99).
         assert times[-1] < 5, f"slowest query {times[-1]:.1f} s"
         print(f"duckdb: {n} rows, {dm} delete markers; query p50 {times[9]*1000:.0f} ms, "
               f"max {times[-1]*1000:.0f} ms")

@@ -76,7 +76,7 @@ commit, licence and what the project relies on.
 
 ## The `mc` commands of init scripts
 
-`fsc` has mc's command names (§3.4 of the architecture document: we do not
+`fsc` has mc's command names (we do not
 implement MinIO's admin protocol, so `mc admin` cannot talk to Flashscribe;
 `fsc admin` can). These are what init containers run, and each works with
 `mc` replaced by `fsc`; the parity suite runs a script of them with `mc`

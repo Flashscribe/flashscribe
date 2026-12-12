@@ -3,7 +3,7 @@
 # parity reference release) and Flashscribe, one node with four drive
 # directories each, on the same machine, one server at a time.
 #
-# The R1 target (docs/architecture-and-mvp.md): at least MinIO's throughput
+# The target: at least MinIO's throughput
 # for objects of 1 MiB or more; better on small objects and LIST.
 #
 #   tests/perf/compare.sh                 needs `warp` on PATH, and MinIO

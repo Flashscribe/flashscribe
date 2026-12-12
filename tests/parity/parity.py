@@ -22,7 +22,7 @@ SCENARIOS = {}
 
 
 def scenario(area):
-    """Registers a scenario under a parity-matrix area (docs/architecture-and-mvp.md §3.4)."""
+    """Registers a scenario under a parity-matrix area."""
     def deco(fn):
         SCENARIOS[fn.__name__] = (area, fn)
         return fn
@@ -641,7 +641,7 @@ def sts_assume_role(r):
     r.obs.extend(t.obs + n.obs)
 
 
-# --- init scripts (docs/architecture-and-mvp.md §10.3, item 2) ----------------
+# --- init scripts -------------------------------------------------------------
 # What the `minio/mc` init containers of compose files run, with `mc` on the
 # reference and `fsc` (the same words) on the target. Compared: whether each
 # command succeeds, and what clients then see. Random rule IDs and output text

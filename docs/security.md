@@ -1,6 +1,6 @@
 # Security model
 
-This is the starting point for a security review (M9's third-party audit). It covers what Flashscribe trusts, how each boundary is enforced, where the code is, and the weaknesses we already know about. To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+This is the starting point for a security review. It covers what Flashscribe trusts, how each boundary is enforced, where the code is, and the weaknesses we already know about. To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
 ## Trust boundaries
 
@@ -43,7 +43,7 @@ This is the starting point for a security review (M9's third-party audit). It co
 
 These are deliberate trade-offs or open items. The review should look at each one.
 
-1. **IAM secrets are stored in plaintext** in the replicated metadata, on the server's own drives (as MinIO stores them, unencrypted when no KMS is configured). Anyone who can read the drives can read the keys. Encrypting them under the KMS is planned.
+1. **IAM secrets are stored in plaintext** in the replicated metadata, on the server's own drives (as MinIO stores them, unencrypted when no KMS is configured). Anyone who can read the drives can read the keys.
 2. **The built-in KMS key comes from the environment** (`FLASHSCRIBE_KMS_SECRET_KEY`). Anyone who can read the process environment can decrypt SSE-S3 objects. External KMSs avoid this.
 3. **Traffic between nodes is plaintext unless TLS is configured.** It is authenticated (HMAC), but anyone on the network path can read object data and metadata. Raft messages carry no timestamp. A replayed old message is authenticated, and Raft is expected to ignore it by term and index. That reasoning should be reviewed.
 4. **SigV2 is accepted** (header and presigned), for compatibility with old clients, as MinIO does. SigV2 presigned URLs have no 7-day cap.

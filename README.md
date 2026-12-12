@@ -2,46 +2,8 @@
 
 **Everything MinIO removed, Apache-2.0, migrate in one command.** Flashscribe is an S3-compatible object store aiming for full MinIO feature parity, with the full console, replication and KMS free, an install that takes one command, and an AI data layer built in: search, vectors and SQL over your objects that are always permission-checked.
 
-> **Status: R0 Preview is being prepared; no release is tagged yet.** Every
-> planned milestone is built and tested in CI. Single node is the supported
-> mode; distributed mode ships in the same binary and stays labelled
-> **preview** until the hardening milestone (M9: Jepsen engagement, 30-day
-> multi-node soak, third-party security audit) is done.
->
-> - **Durability:** Reed-Solomon erasure coding with per-block BLAKE3
->   hashes, metadata replicated across drives, healing of missing or
->   corrupt shards, drive replacement. Checked by deterministic simulation
->   (fault-injecting disks, power loss, fsync EIO, bit rot) on every change.
-> - **S3 API:** versioning, object lock, tagging, lifecycle (expiry and
->   transition to S3, Azure and GCS tiers), multipart, POST uploads,
->   SSE-S3/SSE-C/SSE-KMS, conditional writes, checksums, S3 Select,
->   compression, quotas, notifications to ten kinds of targets.
->   [s3-tests](https://github.com/ceph/s3-tests): 96.6% of applicable tests
->   pass (652/675), gated in CI.
-> - **Identity:** users, groups, policies, service accounts, bucket
->   policies and ACLs; STS with OpenID Connect, LDAP/AD and client
->   certificates; OPA. KMS: built-in, KES, Vault transit, AWS KMS.
-> - **Distributed (preview):** Raft-replicated metadata, erasure sets across
->   nodes, server pools with decommission and rebalance, rolling upgrades,
->   bucket and site replication, batch jobs, a Helm chart and an operator.
-> - **Operations:** `flashscribe up`, ACME certificates, the full web
->   console, Prometheus (MinIO metric names), audit log, trace, speedtest,
->   profiling, OpenTelemetry, SFTP/FTP, Object Lambda.
-> - **Migration:** `fsc migrate` copies every version, delete marker, tag,
->   retention and configuration from MinIO or any S3 server,
->   checksum-verified and resumable (`--dry-run` reports first);
->   `fsc admin cutover` serves not-yet-copied objects meanwhile;
->   `fsc admin iam import` takes MinIO's IAM export. MinIO compose files
->   work with the image line changed ([recipe](docs/minio-compose.md)).
-> - **AI data layer (opt-in per bucket):** Iceberg metadata tables with a
->   REST catalog (DuckDB, Spark, PyIceberg); hybrid full-text and vector
->   search that re-checks permissions and deletes on every hit; the AWS S3
->   Vectors API; a graph over objects; an MCP server for agents;
->   promptObject, agent memory and an LLM-built knowledge graph behind a
->   per-bucket token budget ([docs/ai.md](docs/ai.md), [docs/mcp.md](docs/mcp.md)).
->
-> The [architecture and MVP plan](docs/architecture-and-mvp.md) has the
-> details, the evidence and the known deviations.
+> **Status: preview.** No release is tagged yet. Single node is the supported
+> mode; distributed mode ships in the same binary and is labelled **preview**.
 
 ## Quickstart
 
@@ -63,6 +25,40 @@ fsc search query local/docs "erasure coding"     # results appear within seconds
 
 Then open http://localhost:9001/ for the console. `fsc` comes with the
 install script below, or `cargo install --git https://github.com/flashscribe/flashscribe fs-cli`.
+
+## Features
+
+- **Durability:** Reed-Solomon erasure coding with per-block BLAKE3
+  hashes, metadata replicated across drives, healing of missing or
+  corrupt shards, drive replacement. Checked by deterministic simulation
+  (fault-injecting disks, power loss, fsync EIO, bit rot) on every change.
+- **S3 API:** versioning, object lock, tagging, lifecycle (expiry and
+  transition to S3, Azure and GCS tiers), multipart, POST uploads,
+  SSE-S3/SSE-C/SSE-KMS, conditional writes, checksums, S3 Select,
+  compression, quotas, notifications to ten kinds of targets.
+  [s3-tests](https://github.com/ceph/s3-tests): 96.6% of applicable tests
+  pass (652/675), gated in CI.
+- **Identity:** users, groups, policies, service accounts, bucket
+  policies and ACLs; STS with OpenID Connect, LDAP/AD and client
+  certificates; OPA. KMS: built-in, KES, Vault transit, AWS KMS.
+- **Distributed (preview):** Raft-replicated metadata, erasure sets across
+  nodes, server pools with decommission and rebalance, rolling upgrades,
+  bucket and site replication, batch jobs, a Helm chart and an operator.
+- **Operations:** `flashscribe up`, ACME certificates, the full web
+  console, Prometheus (MinIO metric names), audit log, trace, speedtest,
+  profiling, OpenTelemetry, SFTP/FTP, Object Lambda.
+- **Migration:** `fsc migrate` copies every version, delete marker, tag,
+  retention and configuration from MinIO or any S3 server,
+  checksum-verified and resumable (`--dry-run` reports first);
+  `fsc admin cutover` serves not-yet-copied objects meanwhile;
+  `fsc admin iam import` takes MinIO's IAM export. MinIO compose files
+  work with the image line changed ([recipe](docs/minio-compose.md)).
+- **AI data layer (opt-in per bucket):** Iceberg metadata tables with a
+  REST catalog (DuckDB, Spark, PyIceberg); hybrid full-text and vector
+  search that re-checks permissions and deletes on every hit; the AWS S3
+  Vectors API; a graph over objects; an MCP server for agents;
+  promptObject, agent memory and an LLM-built knowledge graph behind a
+  per-bucket token budget ([docs/ai.md](docs/ai.md), [docs/mcp.md](docs/mcp.md)).
 
 ## Migrate from MinIO
 
@@ -172,7 +168,7 @@ container, `scripts/minio-compose-swap.py` makes the whole swap
 Nodes form a cluster with join tokens. With `FLASHSCRIBE_CLUSTER_METADATA=on`,
 object metadata lives on the cluster's Raft ranges and erasure sets span
 the nodes' drives; a node can fail under load with no failed reads.
-Distributed mode is a preview until M9 (see the roadmap below).
+Distributed mode is a preview.
 
 ```bash
 flashscribe server --address 10.0.0.1:9000 --advertise http://10.0.0.1:9000 --rack r1 --cluster-init /data
@@ -305,9 +301,9 @@ Commitments, not marketing. They are why Flashscribe exists.
 3. **Official binaries, images and the Helm chart ship for every release**,
    signed, with SBOMs.
 4. **Security fixes on a public SLA** ([SECURITY.md](SECURITY.md)): for the
-   latest release until R1 GA, then for the latest two minor versions.
-5. **A move to a neutral foundation** once adoption is meaningful (proposed
-   trigger: R1 GA and a second maintaining organisation).
+   latest release until the first general-availability release, then for the
+   latest two minor versions.
+5. **A move to a neutral foundation** once adoption is meaningful.
 
 ## How it compares
 
@@ -331,23 +327,7 @@ page lists the tests where Flashscribe is behind.
 | Built-in search, vectors, SQL tables, MCP | Yes, permission-checked per hit | No (AIStor, commercial) | No | No | No |
 | **Maturity** | **New: no tagged release, no production users yet; distributed mode is a preview** | Years in production | Young | Years in production | Years in production |
 
-Where Flashscribe is behind is the last row, and only time, users and the
-M9 hardening work (an external Jepsen engagement, a long soak, a security
-audit) fix that.
-
-## Roadmap
-
-| Stage | What | State |
-|---|---|---|
-| Storage M0–M8 | Single node, durability, S3 API, IAM, console, migration, distributed metadata and data, pools, replication, tiering, KMS, enterprise identity, operator | Built and tested in CI |
-| Intelligence I1–I4 | Metadata tables, search, S3 Vectors, graph, MCP, promptObject, agent memory, LLM graph, GNN reranking | Built and tested in CI |
-| **R0 Preview** | First tagged release: signed binaries, images, Helm chart, Homebrew; single node supported, distributed as preview | **Next:** release gate (30-day soak, no open P0/P1 for two weeks) |
-| Distribution | Public compatibility scoreboard, reproducible benchmarks, Testcontainers modules, a `setup-flashscribe` Action, integration guides | After R0 |
-| M9 → R1 GA | External Jepsen engagement, 30-day multi-node soak, third-party security audit, s3-tests ≥ 95% (met) | Planned |
-| R2 | The AI tier out of preview, RDMA | Planned |
-
-The full plan, with exit criteria and what each milestone actually
-measured, is [docs/architecture-and-mvp.md](docs/architecture-and-mvp.md).
+Where Flashscribe is behind is the last row, and only time and users fix that.
 
 ## What's here
 
@@ -370,7 +350,7 @@ measured, is [docs/architecture-and-mvp.md](docs/architecture-and-mvp.md).
 | `crates/fs-server` | The `flashscribe` binary (tokio + hyper): `server`, `up`, TLS, audit and event delivery. |
 | `packaging/`, `Dockerfile` | Container images, .deb and .rpm packages (`packaging/linux`), systemd unit, Homebrew formula. `scripts/install.sh` is the installer. |
 | `deploy/` | Docker Compose files (one server, a four-node cluster), the Helm chart and the Kubernetes operator's manifests. |
-| `tests/s3-compat` | Harness for Ceph's [s3-tests](https://github.com/ceph/s3-tests), pinned to one commit. It reports the pass rate and enforces a gate per milestone. `scoreboard/` runs it against other servers for the public scoreboard. |
+| `tests/s3-compat` | Harness for Ceph's [s3-tests](https://github.com/ceph/s3-tests), pinned to one commit. It reports the pass rate and enforces a minimum in CI. `scoreboard/` runs it against other servers for the public scoreboard. |
 | `actions/setup` | The `setup-flashscribe` GitHub Action: a server inside a CI job, with buckets ready. |
 | `testcontainers/` | Testcontainers modules for Python, Go, Java and Node: a server in a container for a test, with buckets ready. |
 | `tests/migrate` | Migration from a real MinIO (versions, delete markers, tags, metadata, retention, legal holds) and IAM import from a real `mc admin cluster iam export`. |
