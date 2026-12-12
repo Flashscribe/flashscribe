@@ -1,0 +1,55 @@
+name: flashscribe
+services:
+  flashscribe:
+    image: ghcr.io/flashscribe/flashscribe:latest
+    container_name: flashscribe
+    command: server /data
+    restart: unless-stopped
+    environment:
+      FLASHSCRIBE_ROOT_USER: admin
+      FLASHSCRIBE_ROOT_PASSWORD: change-me-please
+    ports:
+      - target: 9000
+        published: "9000"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/flashscribe/data
+        target: /data
+    x-casaos:
+      envs:
+        - container: FLASHSCRIBE_ROOT_USER
+          description:
+            en_us: Root user (access key)
+        - container: FLASHSCRIBE_ROOT_PASSWORD
+          description:
+            en_us: Root password (secret key), at least 8 characters. Change it.
+      ports:
+        - container: "9000"
+          description:
+            en_us: S3 API and web console
+      volumes:
+        - container: /data
+          description:
+            en_us: Object data
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: flashscribe
+  author: Flashscribe
+  developer: Flashscribe
+  category: Cloud
+  description:
+    en_us: S3-compatible object storage with MinIO's features (versioning, object lock, replication, lifecycle, encryption) and the full web console, under Apache-2.0. Change the root password before first use.
+  tagline:
+    en_us: S3 object storage, MinIO-compatible, Apache-2.0
+  title:
+    en_us: Flashscribe
+  icon: https://raw.githubusercontent.com/flashscribe/flashscribe/master/crates/fs-s3/console/logo/flashscribe-app-icon.svg
+  port_map: "9000"
+  index: /flashscribe/console/
+  scheme: http
+  tips:
+    before_install:
+      en_us: Change FLASHSCRIBE_ROOT_PASSWORD from its default before installing.

@@ -226,3 +226,18 @@ jobs:
           # Install it back the way users will (template only: no cluster here).
           helm template store "oci://ghcr.io/$owner/charts/flashscribe" --version "$v" \
             | grep -q "image: \"ghcr.io/$owner/flashscribe:$v\""
+      # Artifact Hub reads the repository's metadata from the tag `artifacthub.io`.
+      # A failure here must not fail a release whose artifacts are already out.
+      - uses: oras-project/setup-oras@v1
+        continue-on-error: true
+      - name: Artifact Hub metadata
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: deploy/helm
+        run: |
+          owner=${GITHUB_REPOSITORY_OWNER,,}
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          oras push "ghcr.io/$owner/charts/flashscribe:artifacthub.io" \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml

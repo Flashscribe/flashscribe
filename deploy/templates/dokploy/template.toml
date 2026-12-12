@@ -1,0 +1,14 @@
+[variables]
+main_domain = "${domain}"
+root_password = "${password:32}"
+
+[config]
+[[config.domains]]
+serviceName = "flashscribe"
+port = 9000
+host = "${main_domain}"
+
+[config.env]
+FLASHSCRIBE_ROOT_USER = "admin"
+FLASHSCRIBE_ROOT_PASSWORD = "${root_password}"
+

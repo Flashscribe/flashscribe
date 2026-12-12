@@ -1,0 +1,15 @@
+services:
+  flashscribe:
+    image: ghcr.io/flashscribe/flashscribe:latest
+    command: server /data
+    restart: unless-stopped
+    environment:
+      FLASHSCRIBE_ROOT_USER: ${FLASHSCRIBE_ROOT_USER}
+      FLASHSCRIBE_ROOT_PASSWORD: ${FLASHSCRIBE_ROOT_PASSWORD}
+    expose:
+      - 9000
+    volumes:
+      - flashscribe-data:/data
+
+volumes:
+  flashscribe-data: {}

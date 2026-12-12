@@ -6,3 +6,16 @@ version: 0.1.0
 appVersion: "0.0.1"
 license: Apache-2.0
 home: https://github.com/flashscribe/flashscribe
+keywords:
+  - s3
+  - object-storage
+  - minio
+  - storage
+annotations:
+  artifacthub.io/category: storage
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: Source
+      url: https://github.com/flashscribe/flashscribe
+    - name: Documentation
+      url: https://github.com/flashscribe/flashscribe/tree/master/docs

@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work as documented, or differs from S3 or MinIO.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Suspected data loss or corruption: say so in the title, it is triaged first.
+        Security problems go through private reporting instead (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `flashscribe version` (or the image tag).
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Deployment
+      options:
+        - Single node, one drive
+        - Single node, several drives
+        - Distributed (preview)
+        - Kubernetes (Helm or operator)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: The client and command or SDK call, the response or error, and what S3 or MinIO does instead if you know.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The smallest steps that show it. `fsc` or `aws` commands are ideal.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log
+      description: The relevant lines. Remove credentials and hostnames you do not want public.
+      render: text

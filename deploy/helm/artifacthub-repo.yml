@@ -1,0 +1,13 @@
+# Artifact Hub repository metadata for the chart at
+# oci://ghcr.io/<owner>/charts/flashscribe. release.yml pushes this file to
+# that repository under the tag `artifacthub.io` on every release
+# (https://artifacthub.io/docs/topics/repositories/helm-charts/#oci-support).
+#
+# After the repository is added on artifacthub.io, put the ID it shows here
+# as repositoryID to get the "verified publisher" badge, and list the owners
+# who may claim it.
+#
+# repositoryID: 00000000-0000-0000-0000-000000000000
+# owners:
+#   - name: Flashscribe maintainers
+#     email: maintainers@example.org

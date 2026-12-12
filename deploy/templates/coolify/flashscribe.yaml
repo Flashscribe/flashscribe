@@ -1,0 +1,22 @@
+# documentation: https://github.com/flashscribe/flashscribe
+# slogan: S3-compatible object storage with MinIO's features, the full console and an AI data layer, under Apache-2.0.
+# tags: s3,object-storage,storage,minio,minio-alternative,backup,vector,mcp
+# logo: svgs/flashscribe.svg
+# port: 9000
+
+services:
+  flashscribe:
+    image: ghcr.io/flashscribe/flashscribe:latest
+    command: server /data
+    environment:
+      # The S3 API and the console share this domain: the console is at /flashscribe/console/.
+      - SERVICE_FQDN_FLASHSCRIBE_9000
+      - FLASHSCRIBE_ROOT_USER=${SERVICE_USER_FLASHSCRIBE}
+      - FLASHSCRIBE_ROOT_PASSWORD=${SERVICE_PASSWORD_FLASHSCRIBE}
+    volumes:
+      - flashscribe-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/live"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
