@@ -1,0 +1,41 @@
+captainVersion: 4
+services:
+  $$cap_appname:
+    image: ghcr.io/flashscribe/flashscribe:$$cap_flashscribe_version
+    restart: always
+    environment:
+      FLASHSCRIBE_ROOT_USER: $$cap_root_user
+      FLASHSCRIBE_ROOT_PASSWORD: $$cap_root_password
+    volumes:
+      - $$cap_appname-data:/data
+    caproverExtra:
+      containerHttpPort: '9000'
+caproverOneClickApp:
+  variables:
+    - id: $$cap_flashscribe_version
+      label: Flashscribe version
+      defaultValue: latest
+      description: An image tag from https://github.com/flashscribe/flashscribe/pkgs/container/flashscribe
+      validRegex: /^([^\s^\/])+$/
+    - id: $$cap_root_user
+      label: Root user (access key)
+      defaultValue: admin
+      validRegex: /^[A-Za-z0-9._-]{3,}$/
+    - id: $$cap_root_password
+      label: Root password (secret key)
+      description: At least 8 characters.
+      defaultValue: $$cap_gen_random_hex(24)
+      validRegex: /^.{8,}$/
+  instructions:
+    start: >-
+      Flashscribe is an S3-compatible object store with MinIO's features and the full web console, under Apache-2.0.
+      It serves the S3 API and the console on one port.
+    end: >-
+      Flashscribe is deployed. The S3 endpoint is https://$$cap_appname.$$cap_root_domain (enable HTTPS in the app's settings),
+      and the console is at https://$$cap_appname.$$cap_root_domain/flashscribe/console/ .
+      Log in with the root user and password you chose. Increase the app's max request body size in CapRover's
+      nginx settings if you upload large objects without multipart.
+  displayName: Flashscribe
+  isOfficial: true
+  description: S3-compatible object storage with MinIO's features, the full console and an AI data layer, Apache-2.0
+  documentation: https://github.com/flashscribe/flashscribe

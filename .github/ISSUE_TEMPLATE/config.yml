@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/flashscribe/flashscribe/security/advisories/new
+    about: Privately, never in a public issue (see SECURITY.md).
+  - name: Ask a question or show your setup
+    url: https://github.com/flashscribe/flashscribe/discussions
+    about: Questions, ideas and "who uses Flashscribe" go to Discussions.

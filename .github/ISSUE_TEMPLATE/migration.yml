@@ -1,0 +1,45 @@
+name: Migration from MinIO
+description: Something got in the way of moving from MinIO (a compose file, fsc migrate, IAM import, cutover).
+labels: [migration]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Migration problems are a priority: if you are stuck moving off MinIO, we want to know.
+        Remove credentials and private hostnames from anything you paste.
+  - type: input
+    id: minio
+    attributes:
+      label: MinIO version you are moving from
+      placeholder: RELEASE.2025-04-22T22-12-26Z
+  - type: input
+    id: version
+    attributes:
+      label: Flashscribe version
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where it failed
+      options:
+        - Swapping the image in a compose file
+        - fsc migrate
+        - fsc admin iam import
+        - fsc admin cutover
+        - An application or SDK after the switch
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command, its output, and the size of what you were moving (buckets, objects, versions).
+    validations:
+      required: true
+  - type: textarea
+    id: compose
+    attributes:
+      label: Compose file or configuration (if relevant)
+      render: yaml

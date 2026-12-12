@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flashscribe Console</title>
+<link rel="icon" type="image/svg+xml" href="/flashscribe/console/logo/flashscribe-app-icon.svg">
+<link rel="preload" href="/flashscribe/console/fonts/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/flashscribe/console/fonts/sora-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/flashscribe/console/style.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form id="login-form" class="login-card">
+    <img class="wordmark on-dark" src="/flashscribe/console/logo/flashscribe-wordmark-reversed.svg" alt="Flashscribe">
+    <img class="wordmark on-light" src="/flashscribe/console/logo/flashscribe-wordmark.svg" alt="Flashscribe">
+    <h1>Sign in</h1>
+    <p class="lead">Use an access key and its secret key.</p>
+    <label>Access key<input id="ak" class="mono" autocomplete="username" spellcheck="false" required></label>
+    <label>Secret key<input id="sk" type="password" autocomplete="current-password" required></label>
+    <p id="login-error" class="error" role="alert"></p>
+    <button type="submit" class="primary">Sign in</button>
+    <p class="note">Your keys stay in this browser tab and sign each request. They are never sent to the server.</p>
+  </form>
+</div>
+<div id="app" class="app hidden">
+  <aside class="nav">
+    <a class="brand" href="#/" aria-label="Flashscribe overview">
+      <img class="wordmark on-dark" src="/flashscribe/console/logo/flashscribe-wordmark-reversed.svg" alt="Flashscribe">
+      <img class="wordmark on-light" src="/flashscribe/console/logo/flashscribe-wordmark.svg" alt="Flashscribe">
+    </a>
+    <nav id="nav-links"></nav>
+    <div class="nav-foot">
+      <div class="who"><span id="who-icon"></span><span id="who"></span></div>
+      <div class="row"><button id="theme" class="link" type="button"></button><button id="logout" class="link" type="button">Sign out</button></div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="/flashscribe/console/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[package]
+name = "fs-ec"
+description = "Flashscribe erasure coding: Reed-Solomon block encoding and the self-verifying shard format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+reed-solomon-simd = "3.1"
+blake3 = "1"
+
+[lints]
+workspace = true

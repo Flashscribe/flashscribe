@@ -1,0 +1,10 @@
+Flashscribe {{ if include "flashscribe.distributed" . }}cluster of {{ .Values.replicas }} pods{{ else }}server{{ end }} at
+  {{ include "flashscribe.scheme" . }}://{{ include "flashscribe.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
+
+Root credentials:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "flashscribe.secret" . }} -o jsonpath='{.data.rootPassword}' | base64 -d
+
+From your machine:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "flashscribe.fullname" . }} 9000:{{ .Values.service.port }}
+  fsc alias set k8s {{ include "flashscribe.scheme" . }}://127.0.0.1:9000 {{ .Values.auth.rootUser }} PASSWORD
+Console: {{ include "flashscribe.scheme" . }}://127.0.0.1:9000/flashscribe/console/

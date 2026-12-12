@@ -1,0 +1,23 @@
+[package]
+name = "fs-meta"
+description = "Flashscribe metadata store: buckets, objects and GC queue in redb, running on the fs-core-io disk seam"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fs-core-io.workspace = true
+fs-raft.workspace = true
+fs-cluster.workspace = true
+# redb 5: its internal hash tables use a fixed hasher, so runs replay
+# exactly under the simulator (2.x used std RandomState).
+redb = "5"
+crc32c = "0.6"
+
+[dev-dependencies]
+fs-sim.workspace = true
+
+[lints]
+workspace = true

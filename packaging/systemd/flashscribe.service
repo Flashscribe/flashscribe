@@ -1,0 +1,32 @@
+# Flashscribe as a system service, for manual installs. The .deb and .rpm
+# packages carry their own unit (packaging/linux/), and `flashscribe up`
+# writes an equivalent one itself; use this one only when installing by hand:
+#
+#   install -m 0755 flashscribe fsc /usr/local/bin/
+#   install -m 0644 flashscribe.service /etc/systemd/system/
+#   install -m 0600 /dev/null /etc/flashscribe/flashscribe.env   # then edit it
+#   systemctl enable --now flashscribe
+#
+# flashscribe.env holds at least:
+#   FLASHSCRIBE_ROOT_USER=...
+#   FLASHSCRIBE_ROOT_PASSWORD=...
+#   FLASHSCRIBE_VOLUMES="/mnt/disk{1...4}/flashscribe"
+#   FLASHSCRIBE_ADDRESS=:9000
+
+[Unit]
+Description=Flashscribe object storage
+Documentation=https://github.com/flashscribe/flashscribe
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/flashscribe/flashscribe.env
+ExecStart=/usr/local/bin/flashscribe server
+Restart=always
+RestartSec=2
+LimitNOFILE=1048576
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

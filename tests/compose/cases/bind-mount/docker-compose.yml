@@ -1,0 +1,22 @@
+# Data on a bind mount that Docker creates (as root), the drive given in
+# MINIO_VOLUMES, MinIO's flags on the command line.
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: minio-bind
+    command: server --console-address :9001 --quiet --json
+    restart: unless-stopped
+    ports:
+      - 9000:9000
+      - 9001:9001
+    environment:
+      MINIO_ROOT_USER: minio-root
+      MINIO_ROOT_PASSWORD: minio-root-password
+      MINIO_VOLUMES: /mnt/data
+    volumes:
+      - ./data/minio:/mnt/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

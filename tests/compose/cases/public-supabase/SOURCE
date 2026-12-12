@@ -1,0 +1,17 @@
+Repository: https://github.com/supabase/supabase
+Commit:     9140cc71a49e5d90fd83ce740655bb5c661ec2ff
+File:       docker/docker-compose.s3.yml (lines 3-30 and 45-46)
+Licence:    Apache-2.0 (LICENSE at the commit above)
+Excerpt:    the `minio` and `minio-createbucket` services and the `minio-data`
+            volume, unchanged. The `storage` service (Supabase Storage) is
+            left out; it waits for minio-createbucket to complete and then
+            uses the bucket at http://minio:9000, path-style.
+            .env holds values for the variables the file takes from
+            Supabase's .env; they are this test's, not Supabase's.
+What it relies on:
+  - Chainguard's MinIO and minio-client images;
+  - no published ports: only the compose network reaches MinIO;
+  - `mc ready local` as the health check, with depends_on
+    condition: service_healthy;
+  - `mc alias set` then `mc mb --ignore-existing` under `sh -e`, so the
+    init container must exit 0 for storage to start.

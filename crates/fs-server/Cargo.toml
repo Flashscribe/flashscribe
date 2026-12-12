@@ -1,0 +1,56 @@
+[package]
+name = "fs-server"
+description = "The flashscribe server binary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "flashscribe"
+path = "src/main.rs"
+
+[dependencies]
+fs-core-io.workspace = true
+fs-store.workspace = true
+fs-s3.workspace = true
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "signal", "time", "io-util"] }
+ureq = "2"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+x509-parser = "0.18"
+russh = { version = "0.65", default-features = false, features = ["ring", "flate2"] }
+russh-sftp = "4"
+webpki-roots = "0.26"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+fs-ec.workspace = true
+base64 = "0.22"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+fs-cluster.workspace = true
+fs-meta.workspace = true
+fs-raft.workspace = true
+fs-client.workspace = true
+hmac = "0.13"
+sha2 = "0.11"
+sha1 = "0.11"
+md-5 = "0.11"
+crc32c = "0.6"
+bytes = "1"
+rustix = { version = "1.1.6", features = ["fs"] }
+pprof = { version = "0.15.0", default-features = false, features = ["framehop-unwinder"] }
+http-body-util = "0.1"
+http = "1"
+roxmltree = "0.21"
+ring = "0.17"
+rsa = { version = "0.10", features = ["sha1"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["user", "fs"] }
+
+[lints]
+workspace = true

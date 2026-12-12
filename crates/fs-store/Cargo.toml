@@ -1,0 +1,21 @@
+[package]
+name = "fs-store"
+description = "Flashscribe object store: buckets and objects on one drive, built on fs-meta and the fs-core-io seams"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fs-core-io.workspace = true
+fs-meta.workspace = true
+fs-ec.workspace = true
+md-5 = "0.11"
+crc32c = "0.6"
+
+[dev-dependencies]
+fs-sim.workspace = true
+
+[lints]
+workspace = true

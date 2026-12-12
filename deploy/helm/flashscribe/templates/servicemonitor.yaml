@@ -1,0 +1,17 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "flashscribe.fullname" . }}
+  labels:
+    {{- include "flashscribe.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "flashscribe.selector" . | nindent 6 }}
+  endpoints:
+    - port: s3
+      path: /minio/v2/metrics/cluster
+      interval: {{ .Values.serviceMonitor.interval }}
+      scheme: {{ include "flashscribe.scheme" . }}
+{{- end }}

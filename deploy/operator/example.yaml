@@ -1,0 +1,15 @@
+# A four-pod cluster with two drives each (kubectl apply -f ...).
+apiVersion: flashscribe.io/v1alpha1
+kind: FlashscribeCluster
+metadata:
+  name: store
+spec:
+  nodes: 4
+  drivesPerNode: 2
+  storage:
+    size: 10Gi
+  # image: ghcr.io/flashscribe/flashscribe:latest
+  # tls: {secretName: store-tls}    # a certificate for store.NS.svc and *.store-hl.NS.svc.cluster.local
+  # env:
+  #   - name: FLASHSCRIBE_KMS_VAULT_ENDPOINT
+  #     value: https://vault:8200

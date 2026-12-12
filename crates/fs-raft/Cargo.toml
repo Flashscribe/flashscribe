@@ -1,0 +1,13 @@
+[package]
+name = "fs-raft"
+description = "Flashscribe's Raft core: a deterministic state machine with no I/O, driven by the caller (and by the simulator)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

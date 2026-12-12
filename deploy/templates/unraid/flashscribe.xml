@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Flashscribe</Name>
+  <Repository>ghcr.io/flashscribe/flashscribe:latest</Repository>
+  <Registry>https://github.com/flashscribe/flashscribe/pkgs/container/flashscribe</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/flashscribe/flashscribe/issues</Support>
+  <Project>https://flashscribe.dev</Project>
+  <Overview>Flashscribe is an S3-compatible object store with MinIO's features (versioning, object lock, replication, lifecycle, encryption, OIDC/LDAP) and the full web console, under Apache-2.0. It accepts MinIO's variables and migrates from MinIO with fsc migrate. The S3 API and the console share one port; the console is at /flashscribe/console/.</Overview>
+  <Category>Backup: Cloud: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:9000]/flashscribe/console/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/flashscribe/flashscribe/master/deploy/templates/unraid/flashscribe.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/flashscribe/flashscribe/master/crates/fs-s3/console/logo/flashscribe-app-icon.svg</Icon>
+  <ExtraParams/>
+  <PostArgs>server /data</PostArgs>
+  <Requires/>
+  <Config Name="S3 API and console" Target="9000" Default="9000" Mode="tcp" Description="S3 endpoint; the console is at /flashscribe/console/ on the same port" Type="Port" Display="always" Required="true" Mask="false">9000</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/flashscribe" Mode="rw" Description="Where objects are stored. Point it at a share on the array or a pool" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/flashscribe</Config>
+  <Config Name="Root user" Target="FLASHSCRIBE_ROOT_USER" Default="admin" Mode="" Description="Root access key" Type="Variable" Display="always" Required="true" Mask="false">admin</Config>
+  <Config Name="Root password" Target="FLASHSCRIBE_ROOT_PASSWORD" Default="" Mode="" Description="Root secret key, at least 8 characters" Type="Variable" Display="always" Required="true" Mask="true"/>
+</Container>

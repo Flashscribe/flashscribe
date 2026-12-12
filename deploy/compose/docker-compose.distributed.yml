@@ -1,0 +1,65 @@
+# Flashscribe, a four-node cluster on one Docker host, two drives per node:
+# one erasure set over all eight drives and object metadata replicated on
+# Raft ranges, so any one node can stop with no failed reads or writes.
+# Distributed mode is a preview (see the roadmap in the README).
+#
+#   curl -fsSLO https://raw.githubusercontent.com/flashscribe/flashscribe/master/deploy/compose/docker-compose.distributed.yml
+#   export FLASHSCRIBE_ROOT_PASSWORD='a long secret' FLASHSCRIBE_CLUSTER_SECRET="$(openssl rand -hex 32)"
+#   docker compose -f docker-compose.distributed.yml up -d
+#
+# Every node serves S3: node1 on localhost:9000 (console on :9001), node2 to
+# node4 on 9002 to 9004. The nodes find each other through node1 with the
+# shared cluster secret; node1 creates the cluster. On one host this shows
+# how the cluster behaves; for real redundancy, run the nodes on separate
+# machines (or use the Helm chart or the operator on Kubernetes).
+
+x-node: &node
+  image: ${FLASHSCRIBE_IMAGE:-ghcr.io/flashscribe/flashscribe}:${FLASHSCRIBE_VERSION:-latest}
+  command: server --cluster-dir /data/meta /data/d{1...2}
+  restart: unless-stopped
+
+x-env: &env
+  FLASHSCRIBE_ROOT_USER: ${FLASHSCRIBE_ROOT_USER:-admin}
+  FLASHSCRIBE_ROOT_PASSWORD: ${FLASHSCRIBE_ROOT_PASSWORD:?set FLASHSCRIBE_ROOT_PASSWORD}
+  FLASHSCRIBE_CLUSTER_SECRET: ${FLASHSCRIBE_CLUSTER_SECRET:?set FLASHSCRIBE_CLUSTER_SECRET, e.g. openssl rand -hex 32}
+  FLASHSCRIBE_CLUSTER_JOIN_PEER: http://node1:9000
+  FLASHSCRIBE_CLUSTER_METADATA: "on"
+  FLASHSCRIBE_CLUSTER_NODES: "4"
+  FLASHSCRIBE_CLUSTER_REPLICAS: "3"
+
+services:
+  node1:
+    <<: *node
+    command: server --console-address :9001 --cluster-dir /data/meta /data/d{1...2}
+    environment:
+      <<: *env
+      FLASHSCRIBE_ADVERTISE: http://node1:9000
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [node1:/data]
+  node2:
+    <<: *node
+    environment:
+      <<: *env
+      FLASHSCRIBE_ADVERTISE: http://node2:9000
+    ports: ["9002:9000"]
+    volumes: [node2:/data]
+  node3:
+    <<: *node
+    environment:
+      <<: *env
+      FLASHSCRIBE_ADVERTISE: http://node3:9000
+    ports: ["9003:9000"]
+    volumes: [node3:/data]
+  node4:
+    <<: *node
+    environment:
+      <<: *env
+      FLASHSCRIBE_ADVERTISE: http://node4:9000
+    ports: ["9004:9000"]
+    volumes: [node4:/data]
+
+volumes:
+  node1:
+  node2:
+  node3:
+  node4:

@@ -1,0 +1,19 @@
+Repository: https://github.com/langfuse/langfuse
+Commit:     3f5a1bec99be5aadb5b46d95e91bd380faf77052
+File:       docker-compose.yml (lines 236-255 and 300-301)
+Licence:    MIT (Expat), Copyright (c) 2023-2026 ClickHouse, Inc.
+            The file is outside the ee/ directories, which the licence excludes.
+Excerpt:    the `minio` service and its `langfuse_minio_data` volume, unchanged.
+            Langfuse's own services are left out; they reach MinIO at
+            http://minio:9000 (and the host at port 9090) with path-style
+            requests to the bucket `langfuse`.
+What it relies on:
+  - `entrypoint: sh` with `minio server ...` in the command: the `minio`
+    command must exist in the image;
+  - the bucket `langfuse` exists because `mkdir -p /data/langfuse` made a
+    directory on the drive, before the server started (no CreateBucket);
+  - `mc ready local` as the health check.
+Permission notice (MIT): Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software ... The above copyright notice and
+this permission notice shall be included in all copies or substantial
+portions of the Software. Full text: LICENSE at the commit above.

@@ -1,0 +1,26 @@
+# mc's image used without an entrypoint override: the command is mc's
+# arguments, the alias comes from MC_HOST_<alias>. The server's command
+# names the program, as MinIO's entrypoint allows.
+services:
+  minio:
+    image: minio/minio
+    command: minio server /data
+    ports:
+      - "9000:9000"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  make-bucket:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_HOST_minio: http://minioadmin:minioadmin@minio:9000
+    command: ["mb", "--ignore-existing", "minio/data"]

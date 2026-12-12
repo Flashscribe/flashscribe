@@ -1,0 +1,21 @@
+[package]
+name = "fs-operator"
+description = "flashscribe-operator: runs Flashscribe clusters on Kubernetes (FlashscribeCluster resources)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "flashscribe-operator"
+path = "src/main.rs"
+
+[dependencies]
+fs-client.workspace = true
+ureq = "2"
+serde_json = "1"
+base64 = "0.22"
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+[package]
+name = "fs-sim"
+description = "Deterministic simulation testing for Flashscribe: seeded RNG/clock, fault-injecting disk, workloads and invariant checkers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fs-core-io.workspace = true
+fs-meta.workspace = true
+fs-store.workspace = true
+fs-ec.workspace = true
+fs-raft.workspace = true
+fs-cluster.workspace = true
+fs-s3.workspace = true
+fs-iam.workspace = true
+serde_json = "1"
+crc32c = "0.6"
+
+[[bin]]
+name = "fs-sim"
+path = "src/bin/fs-sim.rs"
+
+[lints]
+workspace = true

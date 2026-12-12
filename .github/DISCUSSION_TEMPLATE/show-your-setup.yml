@@ -1,0 +1,43 @@
+title: "[Setup] "
+labels: [who-uses-flashscribe]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Running Flashscribe for real? Tell us about it. It helps others decide, and it tells us what to fix first.
+        Only share what you are happy to make public.
+  - type: input
+    id: who
+    attributes:
+      label: Who you are (optional)
+      description: A name, a company or a project, or leave it anonymous.
+  - type: dropdown
+    id: use
+    attributes:
+      label: What it stores
+      multiple: true
+      options:
+        - Backups (restic, Velero, Veeam...)
+        - Application data behind an S3 API
+        - Logs and metrics (Loki, Mimir, Tempo...)
+        - Data lake / Iceberg tables
+        - AI data (documents, vectors, agent memory)
+        - Homelab / personal files
+        - CI artefacts and caches
+        - Something else
+  - type: input
+    id: size
+    attributes:
+      label: Rough size
+      placeholder: 3 nodes, 12 drives, 20 TiB, 50M objects
+  - type: dropdown
+    id: from
+    attributes:
+      label: Did you move from MinIO?
+      options:
+        - "Yes"
+        - "No"
+  - type: textarea
+    id: notes
+    attributes:
+      label: What went well, and what did not

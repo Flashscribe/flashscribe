@@ -1,0 +1,7 @@
+target
+.git
+.venv
+tests/s3-compat/results
+tests/parity/results
+reports
+research_notes
