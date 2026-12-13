@@ -1,0 +1,67 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.flashscribe/flashscribe",
+  "title": "Flashscribe",
+  "description": "S3-compatible object storage: list, read, search and query objects, permission-checked.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/flashscribe/flashscribe/blob/master/docs/mcp.md",
+  "repository": {
+    "url": "https://github.com/flashscribe/flashscribe",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/flashscribe/flashscribe:0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--entrypoint",
+          "value": "fsc"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "positional",
+          "value": "flashscribe"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "MC_HOST_flashscribe",
+          "description": "The server and the agent's credentials, as https://ACCESS_KEY:SECRET_KEY@host:9000",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{host}/flashscribe/mcp",
+      "variables": {
+        "host": {
+          "description": "Your Flashscribe server's host and port, e.g. storage.example.com",
+          "isRequired": true
+        }
+      },
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer ACCESS_KEY:SECRET_KEY of the agent's IAM user or service account (HTTPS only)",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

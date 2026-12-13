@@ -1,0 +1,31 @@
+app_version: latest
+capabilities: []
+categories:
+  - storage
+description: S3-compatible object storage with MinIO's features and the full web console, under Apache-2.0.
+home: https://flashscribe.dev
+host_mounts: []
+icon: https://raw.githubusercontent.com/flashscribe/flashscribe/master/crates/fs-s3/console/logo/flashscribe-app-icon.svg
+keywords:
+  - s3
+  - object-storage
+  - minio
+lib_version: 2.1.0
+lib_version_hash: ""
+maintainers:
+  - email: ""
+    name: Flashscribe
+    url: https://github.com/flashscribe/flashscribe
+name: flashscribe
+run_as_context:
+  - description: Flashscribe runs as the user and group set in the app's settings.
+    gid: 568
+    group_name: apps
+    uid: 568
+    user_name: apps
+screenshots: []
+sources:
+  - https://github.com/flashscribe/flashscribe
+title: Flashscribe
+train: community
+version: 1.0.0

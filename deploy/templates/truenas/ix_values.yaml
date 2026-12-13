@@ -1,0 +1,9 @@
+images:
+  image:
+    repository: ghcr.io/flashscribe/flashscribe
+    tag: latest
+
+consts:
+  flashscribe_container_name: flashscribe
+  data_path: /data
+  perms_container_name: permissions

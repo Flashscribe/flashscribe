@@ -26,5 +26,7 @@ VOLUME ["/data"]
 EXPOSE 9000 9001
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s \
   CMD curl -fsS http://127.0.0.1:9000/health/live || exit 1
+# The MCP registry checks that the image names its server.json entry.
+LABEL io.modelcontextprotocol.server.name="io.github.flashscribe/flashscribe"
 ENTRYPOINT ["flashscribe"]
 CMD ["server"]

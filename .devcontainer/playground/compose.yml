@@ -1,0 +1,33 @@
+# The playground's services: the server, and a Debian shell holding the
+# image's own `fsc` (copied by `tools`, so the CLI matches the server).
+services:
+  flashscribe:
+    image: ghcr.io/flashscribe/flashscribe:${FLASHSCRIBE_VERSION:-latest}
+    command: server /data --console-address :9001
+    environment:
+      FLASHSCRIBE_ROOT_USER: admin
+      FLASHSCRIBE_ROOT_PASSWORD: playground-only
+    volumes:
+      - data:/data
+
+  tools:
+    image: ghcr.io/flashscribe/flashscribe:${FLASHSCRIBE_VERSION:-latest}
+    entrypoint: ["sh", "-c", "cp /usr/local/bin/fsc /tools/fsc"]
+    volumes:
+      - tools:/tools
+
+  workspace:
+    image: mcr.microsoft.com/devcontainers/base:bookworm
+    command: sleep infinity
+    volumes:
+      - ../..:/workspaces:cached
+      - tools:/opt/flashscribe/bin:ro
+    depends_on:
+      tools:
+        condition: service_completed_successfully
+      flashscribe:
+        condition: service_healthy
+
+volumes:
+  data:
+  tools:

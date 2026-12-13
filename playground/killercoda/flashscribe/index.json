@@ -1,0 +1,19 @@
+{
+  "title": "Flashscribe: S3 object storage in five minutes",
+  "description": "Run Flashscribe, use it with fsc, search your objects and migrate from MinIO.",
+  "details": {
+    "intro": {
+      "text": "intro.md",
+      "background": "background.sh",
+      "foreground": "foreground.sh"
+    },
+    "steps": [
+      { "title": "The server and the console", "text": "step1.md" },
+      { "title": "Buckets, objects and versions", "text": "step2.md" },
+      { "title": "Search your objects", "text": "step3.md" },
+      { "title": "Migrate from MinIO", "text": "step4.md" }
+    ],
+    "finish": { "text": "finish.md" }
+  },
+  "backend": { "imageid": "ubuntu" }
+}

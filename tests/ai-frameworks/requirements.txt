@@ -1,0 +1,9 @@
+# The AI framework integrations checked by test_frameworks.py (CI job
+# ai-frameworks). Versions are the ones last checked; newer ones should work.
+boto3>=1.40
+langchain-aws>=1.0
+langchain-mcp-adapters>=0.1
+llama-index-core>=0.14
+llama-index-vector-stores-s3>=0.5
+haystack-ai>=2.18
+mcp-haystack>=1.0

@@ -1,0 +1,17 @@
+// The Flashscribe playground: a server and a shell with `fsc`, in GitHub
+// Codespaces or any dev-container tool. Open it with
+//   https://codespaces.new/flashscribe/flashscribe?devcontainer_path=.devcontainer/playground/devcontainer.json
+{
+  "name": "Flashscribe playground",
+  "dockerComposeFile": "compose.yml",
+  "service": "workspace",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+  "forwardPorts": ["flashscribe:9000", "flashscribe:9001"],
+  "portsAttributes": {
+    "flashscribe:9000": { "label": "S3 API" },
+    "flashscribe:9001": { "label": "Console", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "bash .devcontainer/playground/setup.sh",
+  "postAttachCommand": "cat .devcontainer/playground/welcome.txt"
+}

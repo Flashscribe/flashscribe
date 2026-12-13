@@ -7,6 +7,8 @@
 
 ## Quickstart
 
+No install: [open the playground in GitHub Codespaces](https://codespaces.new/flashscribe/flashscribe?devcontainer_path=.devcontainer/playground/devcontainer.json), a server and a shell with `fsc` and a searchable bucket ready.
+
 ```bash
 # 1. A server (data in a Docker volume; console on :9001)
 docker run -d --name flashscribe -p 9000:9000 -p 9001:9001 -v fsdata:/data \
@@ -346,6 +348,8 @@ Where Flashscribe is behind is the last row, and only time and users fix that.
 | `crates/fs-server` | The `flashscribe` binary (tokio + hyper): `server`, `up`, TLS, audit and event delivery. |
 | `packaging/`, `Dockerfile` | Container images, .deb and .rpm packages (`packaging/linux`), systemd unit, Homebrew formula. `scripts/install.sh` is the installer. |
 | `deploy/` | Docker Compose files (one server, a four-node cluster), the Helm chart and the Kubernetes operator's manifests. |
+| `scripts/bench` | Benchmarks anyone can reproduce: `make bench` runs one server and a mixed load at four object sizes, against other S3 servers too ([docs/benchmarks.md](docs/benchmarks.md)). |
+| `tests/integrations` | Other software on Flashscribe in CI: Loki, Nextcloud, Iceberg with Trino, Velero ([docs/integrations](docs/integrations/README.md)). |
 | `tests/s3-compat` | Harness for Ceph's [s3-tests](https://github.com/ceph/s3-tests), pinned to one commit. It reports the pass rate and enforces a minimum in CI. `scoreboard/` runs it against other servers for the public scoreboard. |
 | `actions/setup` | The `setup-flashscribe` GitHub Action: a server inside a CI job, with buckets ready. |
 | `testcontainers/` | Testcontainers modules for Python, Go, Java and Node: a server in a container for a test, with buckets ready. |

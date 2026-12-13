@@ -58,6 +58,21 @@ claude mcp add --transport http flashscribe https://storage.example.com/flashscr
 
 **Cursor, VS Code, Windsurf and others** use the same `command`/`args` form (`fsc mcp agent`), or the URL with an `Authorization` header.
 
+**In a container**, with no `fsc` installed: the image carries `fsc`, and `MC_HOST_<alias>` replaces the alias file (percent-encode special characters in the secret):
+
+```bash
+docker run -i --rm --entrypoint fsc -e MC_HOST_flashscribe=https://AGENT_ACCESS_KEY:AGENT_SECRET_KEY@storage.example.com \
+  ghcr.io/flashscribe/flashscribe mcp flashscribe
+```
+
+## Directory listings
+
+The repository holds the files the MCP directories read:
+
+- `server.json`, for the [official MCP registry](https://registry.modelcontextprotocol.io) as `io.github.flashscribe/flashscribe`: the container above (stdio) and the server's own endpoint (Streamable HTTP, with your host and a bearer header). It passes `mcp-publisher validate`. The image carries the `io.modelcontextprotocol.server.name` label the registry checks. Publish it with `mcp-publisher login github` (as the GitHub owner) and `mcp-publisher publish`, after the image version it names exists.
+- `smithery.yaml`, for [Smithery](https://smithery.ai): runs the container with your endpoint and keys.
+- `glama.json`, for [Glama](https://glama.ai/mcp/servers), which indexes public repositories and reads the maintainers from it.
+
 ## Testing
 
 - `crates/fs-s3/src/handler/request_tests.rs` (`mcp_*`) covers the protocol (initialize, versions, batches, notifications, errors), bearer and SigV4 authentication, and each tool. That includes per-user visibility, search rechecks, the writes switch and `explain_access` agreeing with what S3 does.

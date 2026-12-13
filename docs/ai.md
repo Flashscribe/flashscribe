@@ -125,6 +125,10 @@ fsc search query ALIAS/BUCKET WORDS --expand --rerank gnn  # order expanded obje
 
 Suggestions and reranked hits are checked like any graph node or hit. Reranking is opt-in: in our evaluation it does not beat plain expansion.
 
+## LangChain, LlamaIndex and Haystack
+
+Their S3 Vectors stores work against Flashscribe unchanged, and their MCP clients load the tools of `docs/mcp.md`: see [docs/integrations/ai-frameworks.md](integrations/ai-frameworks.md).
+
 ## MCP
 
 The MCP server (`docs/mcp.md`) has these tools:

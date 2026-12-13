@@ -558,6 +558,46 @@ jobs:
           kind version; kubectl version --client; helm version
       - run: tests/k8s/run.sh
 
+  # Other software storing its data on Flashscribe, each in its own job
+  # (tests/integrations/, guides in docs/integrations/).
+  integrations:
+    name: Integration (${{ matrix.case }})
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [loki, nextcloud, trino-iceberg, velero]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: kind
+        if: matrix.case == 'velero'
+        run: |
+          if ! command -v kind; then
+            curl -fsSLo /tmp/kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+            chmod +x /tmp/kind && sudo mv /tmp/kind /usr/local/bin/kind
+          fi
+          kind version; kubectl version --client
+      - run: tests/integrations/${{ matrix.case }}.sh
+
+  # LangChain, LlamaIndex and Haystack on the S3 Vectors API and the MCP server.
+  ai-frameworks:
+    name: LangChain, LlamaIndex, Haystack
+    runs-on: ubuntu-24.04
+    needs: rust
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: tests/ai-frameworks/run.sh
+
   workloads:
     name: rclone and restic workloads
     runs-on: ubuntu-24.04

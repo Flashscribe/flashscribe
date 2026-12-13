@@ -1,0 +1,53 @@
+# The public deterministic-simulation dashboard: every fs-sim workload on a
+# fresh window of seeds (five times CI's counts) and every bug canary,
+# nightly. The page is kept as the `dst-page` artifact of each run; the
+# website repository picks up the newest one and publishes it at
+# https://flashscribe.dev/dst/, as it does for the scoreboard.
+name: dst dashboard
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Multiplier for every workload's seed count
+        default: "5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dst-dashboard
+  cancel-in-progress: false
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p fs-sim
+      - name: the previous totals
+        run: curl -fsSL https://flashscribe.dev/dst/dst.json -o previous.json || echo '{}' > previous.json
+      - name: run the workloads and canaries
+        run: |
+          python3 tests/sim/dashboard.py dst-out/dst --scale "${{ inputs.scale || '5' }}" \
+            --start $(( ${{ github.run_number }} * 1000000 + 500000000 )) \
+            --previous previous.json --commit "${{ github.sha }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: summary
+        if: always()
+        run: |
+          [ -f dst-out/dst/dst.json ] && python3 -c "
+          import json; r = json.load(open('dst-out/dst/dst.json'))
+          print(f\"{r['seeds_this_run']:,} seeds, {sum(w['failed'] for w in r['workloads'])} failed; \"
+                f\"canaries caught {sum(c['caught'] for c in r['canaries'])}/{len(r['canaries'])}\")" | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dst-page
+          path: dst-out/
+          retention-days: 90

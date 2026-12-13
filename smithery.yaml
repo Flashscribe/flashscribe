@@ -1,0 +1,33 @@
+# Smithery (smithery.ai) listing: runs `fsc mcp` against your own server.
+# See docs/mcp.md.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required: [endpoint, accessKey, secretKey]
+    properties:
+      endpoint:
+        type: string
+        description: Your Flashscribe server, e.g. https://storage.example.com
+      accessKey:
+        type: string
+        description: Access key of the agent's IAM user or service account
+      secretKey:
+        type: string
+        description: Its secret key
+  commandFunction: |-
+    (config) => {
+      const u = new URL(config.endpoint);
+      u.username = encodeURIComponent(config.accessKey);
+      u.password = encodeURIComponent(config.secretKey);
+      return {
+        command: 'docker',
+        args: ['run', '-i', '--rm', '--entrypoint', 'fsc', '-e', 'MC_HOST_flashscribe',
+               'ghcr.io/flashscribe/flashscribe:latest', 'mcp', 'flashscribe'],
+        env: { MC_HOST_flashscribe: u.toString().replace(/\/$/, '') }
+      };
+    }
+  exampleConfig:
+    endpoint: https://storage.example.com
+    accessKey: AGENT_ACCESS_KEY
+    secretKey: AGENT_SECRET_KEY

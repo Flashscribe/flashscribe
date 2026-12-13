@@ -1,0 +1,27 @@
+{
+  "name": "Flashscribe",
+  "slug": "flashscribe",
+  "categories": [11],
+  "date_created": "2026-12-12",
+  "type": "ct",
+  "updateable": true,
+  "privileged": false,
+  "interface_port": 9000,
+  "documentation": "https://github.com/flashscribe/flashscribe#readme",
+  "website": "https://flashscribe.dev",
+  "logo": "https://raw.githubusercontent.com/flashscribe/flashscribe/master/crates/fs-s3/console/logo/flashscribe-app-icon.svg",
+  "config_path": "/etc/flashscribe/flashscribe.env",
+  "description": "S3-compatible object storage with MinIO's features (versioning, object lock, replication, lifecycle, encryption) and the full web console, under Apache-2.0.",
+  "install_methods": [
+    {
+      "type": "default",
+      "script": "ct/flashscribe.sh",
+      "resources": {"cpu": 2, "ram": 2048, "hdd": 10, "os": "debian", "version": "12"}
+    }
+  ],
+  "default_credentials": {"username": "admin", "password": null},
+  "notes": [
+    {"text": "A random root password is generated on install: see FLASHSCRIBE_ROOT_PASSWORD in /etc/flashscribe/flashscribe.env.", "type": "info"},
+    {"text": "The web console is at /flashscribe/console/ on port 9000.", "type": "info"}
+  ]
+}

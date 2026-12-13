@@ -11,3 +11,4 @@ node_modules/
 /testcontainers/node/dist/
 /testcontainers/java/target/
 /build/
+/bench-results/

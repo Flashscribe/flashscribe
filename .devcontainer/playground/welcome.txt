@@ -1,0 +1,14 @@
+
+  Flashscribe playground. The server runs next to this shell; the `local`
+  alias points at it (admin / playground-only). The console is on the
+  forwarded port 9001 (Ports tab).
+
+  Try:
+    fsc ls local/docs
+    fsc search query local/docs "erasure coding"
+    fsc version enable local/docs && fsc cp README.md local/docs/ && fsc ls --versions local/docs
+    fsc admin info local
+
+  Python, boto3 or the AWS CLI work too: endpoint http://flashscribe:9000.
+  Everything here is thrown away with the codespace.
+

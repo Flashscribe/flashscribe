@@ -26,6 +26,12 @@ FS_SIM_VERBOSE=1 cargo run -p fs-sim --release -- store --seed 4711   # print pa
 CI runs a new window of seeds on every build (`--start run_number × 10⁶`)
 and prints a one-line repro for every failure.
 
+A larger sweep runs nightly (`.github/workflows/dst.yml`, five times CI's
+seed counts, plus every bug canary) and is published as a dashboard at
+[flashscribe.dev/dst](https://flashscribe.dev/dst/): seeds run, faults
+injected, operations checked, and whether each canary was caught.
+`tests/sim/dashboard.py OUT` builds the same page locally.
+
 ## The disk fault model (`SimDisk`)
 
 | Fault | Behaviour |
